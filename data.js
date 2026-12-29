@@ -38,6 +38,8 @@ window.DOJO_DATA = {
     ...(window.DOJO_TERMS_COPY || [])
   ],
 
+  builderMissions: window.DOJO_BUILDER_MISSIONS || [],
+
   // 24 Rich Handcrafted Before/After Surgery Cases (other 76 terms auto-build Trigger Surgery cards in app.js)
   richSurgeries: [
     // --- AI & AGENT OPS (8) ---
