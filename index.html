@@ -6,9 +6,9 @@
   <meta name="theme-color" id="meta-theme-color" content="#F8F6F1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Vibe Dojo" />
-  <title>Prompt Craft Dojo — 100 Vibe Coding Authority Terms</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230D9488' stroke='%2318181B' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' fill='%23fff'%3E道%3C/text%3E%3C/svg%3E" />
+  <meta name="apple-mobile-web-app-title" content="VibeCode Lab" />
+  <title>VibeCode Lab — 100 Authoritative Engineering &amp; Prompt Terms</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2318181B'/%3E%3Cpath d='M24 22L14 32L24 42M40 22L50 32L40 42M35 17L29 47' fill='none' stroke='%2314B8A6' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -16,64 +16,74 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Minimal Calm Top Bar -->
+    <!-- Minimal Professional Header -->
     <header class="topbar" role="banner">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">道</span>
+        <span class="brand-mark" id="brand-logo" aria-hidden="true"></span>
         <div class="brand-text">
-          <h1 class="brand-title">Vibe Code Dojo</h1>
-          <p class="brand-sub">100 Vibe Coding Authority Terms · 粵英 80/20</p>
+          <h1 class="brand-title" id="brand-title">VibeCode Lab</h1>
+          <p class="brand-sub" id="brand-sub">100 Authoritative Engineering &amp; Prompt Terms</p>
         </div>
       </div>
 
-      <div class="hud-stats" aria-label="Player status and controls">
-        <div class="stat-chip stat-streak" title="Current answer streak">
-          <span aria-hidden="true">🔥</span>
+      <div class="hud-stats" aria-label="Status and preferences">
+        <div class="stat-chip stat-streak" title="Current streak">
+          <span class="svg-slot" id="icon-streak"></span>
           <span id="hud-streak">0</span>
         </div>
-        <div class="stat-chip stat-xp" title="Total XP">
-          <span aria-hidden="true">★</span>
+        <div class="stat-chip stat-xp" title="Experience points">
+          <span class="svg-slot" id="icon-xp"></span>
           <span id="hud-xp">0</span>
         </div>
-        <button type="button" class="icon-btn" id="btn-theme" aria-pressed="false" title="Toggle Dark Mode">
-          <span id="theme-icon" aria-hidden="true">🌙</span>
-          <span class="sr-only">Toggle Light and Dark Mode</span>
+        <label class="lang-picker" title="Switch interface language">
+          <span class="sr-only">Language</span>
+          <span class="svg-slot" id="icon-globe"></span>
+          <select id="lang-select" class="lang-select" aria-label="Interface language">
+            <option value="en">EN</option>
+            <option value="yue">粵語</option>
+            <option value="zh-Hant">繁中</option>
+            <option value="zh-Hans">简中</option>
+          </select>
+        </label>
+        <button type="button" class="icon-btn" id="btn-theme" aria-pressed="false" title="Toggle Light / Dark theme">
+          <span class="svg-slot" id="theme-icon"></span>
+          <span class="sr-only">Toggle theme</span>
         </button>
-        <button type="button" class="icon-btn" id="btn-sound" aria-pressed="true" title="Toggle tactile sound effects">
-          <span id="sound-icon" aria-hidden="true">🔊</span>
-          <span class="sr-only">Toggle sound effects</span>
+        <button type="button" class="icon-btn" id="btn-sound" aria-pressed="true" title="Toggle sound">
+          <span class="svg-slot" id="sound-icon"></span>
+          <span class="sr-only">Toggle sound</span>
         </button>
       </div>
     </header>
 
-    <!-- Primary 4-Tab Navigation (Top on Desktop, Docked Bottom Thumb-Zone on Mobile) -->
+    <!-- Primary 4-Tab Navigation (Top on Desktop, Docked Thumb-Zone Bottom Bar on Mobile) -->
     <nav class="mode-bar" aria-label="Main navigation">
       <button type="button" class="mode-tab is-active" data-mode="play" aria-current="page">
-        <span class="tab-icon" aria-hidden="true">⚡</span>
-        <span class="tab-label">Play</span>
+        <span class="tab-icon svg-slot" id="icon-nav-play"></span>
+        <span class="tab-label" id="label-nav-play">Practice</span>
       </button>
       <button type="button" class="mode-tab" data-mode="glossary">
-        <span class="tab-icon" aria-hidden="true">📖</span>
-        <span class="tab-label">100 Dict</span>
+        <span class="tab-icon svg-slot" id="icon-nav-dict"></span>
+        <span class="tab-label" id="label-nav-dict">Glossary</span>
       </button>
       <button type="button" class="mode-tab" data-mode="due">
-        <span class="tab-icon" aria-hidden="true">🎯</span>
-        <span class="tab-label">SRS Due</span>
+        <span class="tab-icon svg-slot" id="icon-nav-due"></span>
+        <span class="tab-label" id="label-nav-due">SRS Due</span>
         <span class="tab-badge is-zero" id="tab-due-badge">0</span>
       </button>
       <button type="button" class="mode-tab" data-mode="rank">
-        <span class="tab-icon" aria-hidden="true">🥋</span>
-        <span class="tab-label">Rank</span>
+        <span class="tab-icon svg-slot" id="icon-nav-rank"></span>
+        <span class="tab-label" id="label-nav-rank">Progress</span>
       </button>
     </nav>
 
     <!-- Main Play Surface -->
     <main class="stage" id="stage" aria-live="polite"></main>
 
-    <!-- Quiet Footer -->
+    <!-- Quiet Technical Footer -->
     <footer class="footer">
-      <span>100 Vibe Coding Terms: Anthropic · Google · OpenAI · Ousterhout · Fowler · W3C/MDN · OWASP · NN/g · Apple HIG</span>
-      <span class="kbd-hint">Keys: <kbd>1</kbd>–<kbd>4</kbd> pick · <kbd>←</kbd>/<kbd>→</kbd> swipe · <kbd>Enter</kbd> next</span>
+      <span id="footer-note">100 Canonical Vibe Coding Terms · Anthropic · Google · OpenAI · Ousterhout · Fowler · W3C/MDN · OWASP · NN/g</span>
+      <span class="kbd-hint" id="footer-kbd">Keys: 1-4 select · Left/Right swipe · Enter next</span>
     </footer>
   </div>
 
@@ -92,8 +102,12 @@
   <script src="data-ai.js"></script>
   <script src="data-code.js"></script>
   <script src="data-ui.js"></script>
+  <script src="data-zh-ai.js"></script>
+  <script src="data-zh-code.js"></script>
+  <script src="data-zh-ui.js"></script>
   <script src="data-builder.js"></script>
   <script src="data.js"></script>
+  <script src="i18n.js"></script>
   <script src="srs.js"></script>
   <script src="app.js"></script>
 </body>
