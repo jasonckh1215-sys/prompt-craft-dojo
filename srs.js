@@ -4,8 +4,8 @@
 (function (global) {
   "use strict";
 
-  const STORAGE_KEY = "prompt_craft_dojo_v4";
-  const LEGACY_KEY_V3 = "prompt_craft_dojo_v3";
+  const STORAGE_KEY = "prompt_craft_dojo_v5";
+  const LEGACY_KEY_V4 = "prompt_craft_dojo_v4";
 
   // SM-2 inspired Leitner box intervals (in hours)
   const BOX_INTERVAL_HOURS = [0, 4, 24, 72, 168, 360];
@@ -34,6 +34,7 @@
       streak: 0,
       bestStreak: 0,
       soundOn: true,
+      theme: null,          // "light" | "dark" | null (auto-detect prefers-color-scheme)
       dictLang: "zh-en",
       srs: {},              // termId -> { box: 0..5, dueAt: ms, reviews: n, correct: n, lapses: n }
       completedBuilders: {}, // missionId -> bestRank ("S"|"A"|"B")
@@ -81,9 +82,16 @@
           dailyLog: parsed.dailyLog || {}
         };
       }
-      const legacy = global.localStorage.getItem(LEGACY_KEY_V3);
+      const legacy = global.localStorage.getItem(LEGACY_KEY_V4);
       if (legacy) {
-        const migrated = migrateFromV3(JSON.parse(legacy));
+        const parsed = JSON.parse(legacy);
+        const migrated = {
+          ...createDefaultSave(),
+          ...parsed,
+          srs: parsed.srs || {},
+          completedBuilders: parsed.completedBuilders || {},
+          dailyLog: parsed.dailyLog || {}
+        };
         persistSave(migrated);
         return migrated;
       }
@@ -262,7 +270,7 @@
     const totalMastered = analytics.reduce((acc, a) => acc + a.mastered, 0);
     const buildersDone = Object.keys(save.completedBuilders || {}).length;
     const lines = [
-      `🥋 Prompt Craft Dojo — ${belt.current.name} (${belt.current.kanji})`,
+      `🥋 Vibe Code Dojo — ${belt.current.name} (${belt.current.kanji})`,
       `★ ${save.xp} XP | 🔥 Best Streak: ${save.bestStreak} | Mastered: ${totalMastered}/${terms.length}`,
       `🧩 Prompt Builder Missions: ${buildersDone}/${builderCount}`,
       ...analytics.map(
