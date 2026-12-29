@@ -38,9 +38,9 @@
     return `${escapedPrompt} <span class="fixed-chip">${escapedTerm}</span>`;
   }
 
-  // Unified Surgery Cases for ALL 100 Terms
+  // Unified Surgery Cases for ALL 100 Vibe Coding Terms
   function buildAllCases() {
-    const byDomain = { ai: [], ui: [], copy: [] };
+    const byDomain = { ai: [], code: [], ui: [] };
     terms.forEach((t) => {
       if (byDomain[t.domain]) byDomain[t.domain].push(t.id);
     });
@@ -436,15 +436,25 @@
     renderAll();
   }
 
+  function applyTheme() {
+    const prefersDark =
+      window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const activeTheme = save.theme || (prefersDark ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", activeTheme);
+
+    const themeBtn = document.getElementById("btn-theme");
+    if (themeBtn) {
+      themeBtn.setAttribute("aria-pressed", String(activeTheme === "dark"));
+      document.getElementById("theme-icon").textContent = activeTheme === "dark" ? "☀️" : "🌙";
+    }
+    const metaTheme = document.getElementById("meta-theme-color");
+    if (metaTheme) {
+      metaTheme.setAttribute("content", activeTheme === "dark" ? "#0F1115" : "#F8F6F1");
+    }
+  }
+
   // --- Shared UI Builders ---
   function renderHud() {
-    const belt = SRS.getBeltInfo(save.xp).current;
-    const beltBtn = document.getElementById("hud-belt");
-    beltBtn.textContent = belt.kanji;
-    beltBtn.style.background = belt.color;
-    beltBtn.style.color = belt.text;
-    beltBtn.title = `${belt.name} (${belt.kanji}) — Tap for Rank Dashboard`;
-
     document.getElementById("hud-streak").textContent = String(save.streak);
     document.getElementById("hud-xp").textContent = String(save.xp);
 
@@ -607,8 +617,7 @@
       const dueCount = SRS.getDueTermIds(save, terms).length;
 
       stage.innerHTML = `
-        ${headerBar}
-        ${!isDueMode ? renderFilterPills(false) : ""}
+        <div class="play-controls">${headerBar}${!isDueMode ? renderFilterPills(false) : ""}</div>
         <section class="state-card">
           <div class="state-emoji" aria-hidden="true">${accuracy >= 80 ? "🏆" : "💪"}</div>
           <h2 class="state-title">${isDueMode ? "SRS Queue Cleared!" : "10-Card Round Complete"}</h2>
@@ -617,9 +626,9 @@
             Your Spaced Repetition intervals have been updated automatically.
           </p>
           <div class="state-metrics">
-            <span class="stat-pill">${belt.kanji} ${belt.name}</span>
-            <span class="stat-pill stat-xp">★ ${save.xp} XP</span>
-            <span class="stat-pill stat-mastered">${masteredCount}/100 Mastered</span>
+            <span class="stat-chip">${belt.kanji} ${belt.name}</span>
+            <span class="stat-chip">★ ${save.xp} XP</span>
+            <span class="stat-chip">${masteredCount}/100 Mastered</span>
           </div>
           <div class="state-actions">
             <button type="button" class="primary-btn" id="btn-replay">Next 10-Card Round</button>
@@ -718,8 +727,7 @@
       : "";
 
     stage.innerHTML = `
-      ${headerBar}
-      ${!isDueMode ? renderFilterPills(false) : ""}
+      ${!isDueMode ? `<div class="play-controls">${headerBar}${renderFilterPills(false)}</div>` : ""}
       <div class="progress-wrap">
         <div class="progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
           <div class="progress-fill" style="width:${pct}%"></div>
@@ -838,8 +846,7 @@
       </div>`;
 
     stage.innerHTML = `
-      ${renderPlaySubmodeBar()}
-      ${renderFilterPills(false)}
+      <div class="play-controls">${renderPlaySubmodeBar()}${renderFilterPills(false)}</div>
       <div class="progress-wrap">
         <div class="progress-track">
           <div class="progress-fill" style="width:${Math.round(((state.builderIndex + 1) / state.builderDeck.length) * 100)}%"></div>
@@ -910,8 +917,7 @@
 
     if (state.swipeIndex >= total) {
       stage.innerHTML = `
-        ${renderPlaySubmodeBar()}
-        ${renderFilterPills(false)}
+        <div class="play-controls">${renderPlaySubmodeBar()}${renderFilterPills(false)}</div>
         <section class="state-card">
           <div class="state-emoji" aria-hidden="true">🃏</div>
           <h2 class="state-title">Swipe Deck Complete!</h2>
@@ -939,8 +945,7 @@
     const pct = Math.round(((state.swipeIndex + 1) / total) * 100);
 
     stage.innerHTML = `
-      ${renderPlaySubmodeBar()}
-      ${renderFilterPills(false)}
+      <div class="play-controls">${renderPlaySubmodeBar()}${renderFilterPills(false)}</div>
       <div class="progress-wrap">
         <div class="progress-track">
           <div class="progress-fill" style="width:${pct}%"></div>
@@ -1263,9 +1268,9 @@
             </div>
           </div>
           <div class="state-metrics" style="margin:0;">
-            <span class="stat-pill stat-xp">★ ${save.xp} XP</span>
-            <span class="stat-pill stat-streak">🔥 Best ${save.bestStreak}</span>
-            <span class="stat-pill stat-mastered">${totalMastered}/100 Mastered</span>
+            <span class="stat-chip">★ ${save.xp} XP</span>
+            <span class="stat-chip">🔥 Best ${save.bestStreak}</span>
+            <span class="stat-chip">${totalMastered}/100 Mastered</span>
           </div>
         </div>
         <div class="progress-wrap">
@@ -1374,7 +1379,15 @@
     btn.addEventListener("click", () => switchMode(btn.dataset.mode));
   });
 
-  document.getElementById("hud-belt").addEventListener("click", () => switchMode("rank"));
+  document.getElementById("btn-theme").addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    save.theme = current === "dark" ? "light" : "dark";
+    SRS.persistSave(save);
+    applyTheme();
+    playTone("click");
+    showToast(save.theme === "dark" ? "Dark Mode on" : "Light Paper Mode on");
+  });
+
   document.getElementById("btn-mobile-next").addEventListener("click", nextSurgeryCard);
 
   document.getElementById("btn-sound").addEventListener("click", () => {
@@ -1435,6 +1448,7 @@
   });
 
   // --- Boot ---
+  applyTheme();
   startSurgeryDeck("all");
   renderAll();
 })();
