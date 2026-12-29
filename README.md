@@ -1,47 +1,46 @@
-# 道 Vibe Code Dojo
+# VibeCode Lab
 
-**A mobile-first, zero-dependency interactive web game for mastering 100 primary-authority Vibe Coding terms across AI Agent Control, Software Architecture & Debugging, and Frontend UI Craft — featuring Spaced Repetition (SRS), multi-term Prompt Builder missions, 3D swipe flashcards, Light/Dark themes, and a bilingual 80/20 Cantonese–English dictionary.**
+**A mobile-first, zero-dependency interactive engineering trainer for mastering 100 primary-authority Vibe Coding terms across AI Agent Control, Software Architecture & Debugging, and Frontend UI Craft — featuring Spaced Repetition (SRS), multi-term Prompt Builder missions, 3D swipe flashcards, Light/Dark themes, Engineering Career Levels (`L1 Junior` → `L7 Principal`), and live 4-language switching (`English` · `粵語 80/20` · `繁體中文` · `简体中文`).**
 
-**[Play Live on Mobile or Desktop → https://jasonckh1215-sys.github.io/prompt-craft-dojo/](https://jasonckh1215-sys.github.io/prompt-craft-dojo/)**
+**[Launch Live Web App → https://jasonckh1215-sys.github.io/prompt-craft-dojo/](https://jasonckh1215-sys.github.io/prompt-craft-dojo/)**
 
 ---
 
 ## Screenshots
 
-### Desktop (`1440×900`) — Dark Mode Prompt Surgery
-![Vibe Code Dojo Desktop Dark Mode](assets/desktop-dark.png)
+### Desktop (`1440×900`) — Dark Mode Prompt Surgery (`English`)
+![VibeCode Lab Desktop Dark Mode](assets/desktop-dark.png)
 
-### Mobile-First (`390×844` Thumb-Zone UI) — Warm Paper Light & OLED Dark Mode
+### Mobile-First (`390×844` Thumb-Zone UI) — `粵語 80/20` Light Mode & `简体中文` Dark Career Progress
 <p align="center">
-  <img src="assets/mobile-light.png" alt="Mobile Warm Paper Light Mode" width="310" />
+  <img src="assets/mobile-light.png" alt="Mobile Light Mode Cantonese 80/20" width="310" />
   &nbsp;&nbsp;
-  <img src="assets/mobile-dark-builder.png" alt="Mobile Dark Mode Prompt Builder Rank S" width="310" />
+  <img src="assets/mobile-dark-builder.png" alt="Mobile Dark Mode Engineering Progress" width="310" />
 </p>
 
 ---
 
 ## Why I Built This
 
-Vibe coding fails when prompts stay vague (`"clean up this file"`, `"make sure it doesn't break"`, `"make it look modern"`). A single canonical engineering term—like `Idempotency`, `Behavior-Preserving Refactor`, `XML Delimiters`, `Fail-Fast`, `tabular-nums`, or `Safe Area Insets`—compresses an entire industry specification into two words and stops AI coders from writing brittle slop.
+Vibe coding fails when prompts stay vague (`"clean up this file"`, `"make sure it doesn't break"`, `"make it look modern"`). Dropping a single canonical term—such as `Idempotency`, `Behavior-Preserving Refactor`, `XML Delimiters`, `Fail-Fast`, `tabular-nums`, or `Safe Area Insets`—compresses an entire industry specification into two words and stops AI coding agents from producing brittle slop.
 
-**Vibe Code Dojo** turns those **100 primary-authority Vibe Coding terms** into a calm, thumb-friendly daily drill built for one-handed phone sessions, day or night.
+**VibeCode Lab** turns **100 primary-authority Vibe Coding terms** into a calm, distraction-free daily trainer built for one-handed mobile sessions in 4 languages.
 
 ---
 
 ## Core Features
 
-- **⚡ Prompt Surgery (10-Card SRS Rounds)**: Diagnose and replace struck-out vague prompts across all 100 authoritative terms, comparing realistic **Before (Vague)** vs. **After (Authority Term)** AI outputs with one-tap copyable prompt templates.
-- **🧩 Prompt Builder (12 Multi-Term Missions)**: Snap 3 authoritative terms into real Vibe Coding blueprints (webhook idempotency, zero-band-aid debugging, refactoring without regressions, AI security hardening, mobile hero & dark-mode tokens), watch the live Prompt Strength Meter hit `100%`, and simulate `S / A / B` combo results.
-- **🃏 Swipe Flashcard Deck (Touch Physics + 3D Flip)**: Pointer-tracked drag-to-swipe cards (`Got It` right / `Again` left) with CSS 3D flip (`rotateY(180deg)`) and keyboard controls (`←` / `→` / `Space`).
-- **📖 100-Word Vibe Coding Dictionary (`粵英 80/20` & `Pure EN`)**: Instant client-side search across English terms, authority organizations (`Anthropic`, `Ousterhout`, `Fowler`, `W3C`, `OWASP`, `NN/g`), and Cantonese keywords (`冪等`, `首屏`, `幻覺`).
-- **🥋 Spaced Repetition (SRS) & Dojo Belt Progression**: SM-2-inspired Leitner box scheduling (`Box 0–5`), 7-tier belt ranks (`白帯 White Belt` → `黒帯 Black Belt`), 3-domain mastery & accuracy breakdown, 7-day activity tracker, weakest-terms drill launcher, and one-tap copyable Share Rank Card.
-- **🌗 Calm Focused Hierarchy + Light & Dark Themes**: Tactile affordance reserved strictly for interactive controls while static containers recede cleanly; one-tap Warm Paper Light / OLED-Friendly Deep Charcoal Dark Mode (WCAG 2.2 `>= 4.5:1` contrast, `env(safe-area-inset-bottom)` iOS home-bar clearance, `50px+` touch targets, `prefers-reduced-motion`).
+- **Global 4-Language Switcher (`EN` · `粵語 80/20` · `繁體中文` · `简体中文`)**: Switch the entire interface and all 100 term explanations instantaneously from the header—with idiomatic Hong Kong 80/20 Cantonese, standard written Traditional Chinese, standard Simplified Chinese, and pure English.
+- **Prompt Surgery (10-Card SRS Rounds)**: Diagnose and replace struck-out vague prompts across all 100 authoritative terms, comparing realistic **Before (Vague)** vs. **After (Canonical Term)** AI outputs with copyable prompt templates.
+- **Prompt Builder (12 Multi-Term Missions)**: Snap 3 authoritative terms into real production blueprints (webhook idempotency, zero-band-aid debugging, behavior-preserving refactors, AI security hardening, mobile hero & dark-mode tokens), track the live Prompt Strength Meter (`0–100%`), and evaluate `S / A / B` combo results.
+- **Swipe Flashcards (Touch Physics + 3D Flip)**: Pointer-tracked drag-to-swipe cards (`Known` right / `Review` left) with smooth CSS 3D flip (`rotateY(180deg)`) and keyboard controls (`←` / `→` / `Space`).
+- **100-Term Multilingual Glossary**: Instant client-side search across English canonical terms, primary authorities (`Anthropic`, `Ousterhout`, `Fowler`, `W3C`, `OWASP`, `NN/g`), and Traditional/Simplified/Cantonese keywords.
+- **Spaced Repetition (SRS) & Engineering Career Ladder (`L1 Junior` → `L7 Principal`)**: SM-2-inspired Leitner box scheduling (`Box 0–5`), 7 engineering career levels, 3-domain mastery & accuracy breakdown, 7-day practice log, weakest-terms targeted drill, and a one-tap shareable progress summary.
+- **Professional Craft & Accessibility**: Custom monochrome inline SVG icon system (zero emojis), Light Warm Paper & OLED-friendly Deep Charcoal Dark Mode (WCAG 2.2 `>= 4.5:1` contrast), docked 4-tab mobile Thumb-Zone bar with `env(safe-area-inset-bottom)`, `50px+` touch targets, `:focus-visible`, and `prefers-reduced-motion`.
 
 ---
 
-## Primary Authority Sources (100 Canonical Vibe Coding Terms)
-
-Every term in the curriculum is grounded strictly in an established standard, lab publication, or software engineering classic:
+## Primary Authority Sources (100 Canonical Terms)
 
 | Domain | Count | Primary Authorities Cited |
 | :--- | :---: | :--- |
@@ -57,15 +56,19 @@ Zero frameworks, zero npm dependencies, and zero build step—pure modular vanil
 
 ```text
 prompt-craft-dojo/
-├── index.html          # Semantic HTML5 shell + iOS PWA & dynamic theme-color tags
-├── styles.css          # Semantic Light/Dark Design Tokens + mobile thumb-zone layout
-├── srs.js              # Pure domain module (SM-2 SRS, belts, analytics — zero DOM)
+├── index.html          # Semantic HTML5 shell, SVG favicon & iOS PWA tags
+├── styles.css          # Light/Dark semantic Design Tokens + mobile thumb-zone CSS
+├── i18n.js             # 4-language UI dictionary (EN/粵語/繁中/简中) + inline SVG icons
+├── srs.js              # Pure domain module (SM-2 SRS, L1–L7 levels, analytics — zero DOM)
 ├── app.js              # UI controller, pointer swipe physics, theme & Web Audio synth
-├── data.js             # Aggregator + 24 handcrafted Vibe Coding Before/After surgeries
+├── data.js             # Aggregator + 24 handcrafted Before/After surgeries
 ├── data-ai.js          # 34 AI & Agent Control authoritative terms
 ├── data-code.js        # 33 Code, Architecture & Debug authoritative terms
 ├── data-ui.js          # 33 Frontend UI & Craft authoritative terms
-├── data-builder.js     # 12 multi-term Vibe Coding Prompt Builder missions
+├── data-zh-ai.js       # Written zh-Hant & zh-Hans translations (AI domain)
+├── data-zh-code.js     # Written zh-Hant & zh-Hans translations (Code domain)
+├── data-zh-ui.js       # Written zh-Hant & zh-Hans translations (UI domain)
+├── data-builder.js     # 12 multi-term Prompt Builder missions
 └── assets/             # Verified Light & Dark desktop/mobile screenshots
 ```
 
