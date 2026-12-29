@@ -1,23 +1,24 @@
-// Prompt Craft Dojo — Pure Spaced Repetition (SRS), Belt Progression & Analytics Domain Module
+// VibeCode Lab — Pure Spaced Repetition (SRS), Engineering Career Levels & Analytics Module
 // Zero DOM dependencies: cleanly testable in both browser and Node.js.
 
 (function (global) {
   "use strict";
 
-  const STORAGE_KEY = "prompt_craft_dojo_v5";
-  const LEGACY_KEY_V4 = "prompt_craft_dojo_v4";
+  const STORAGE_KEY = "vibecode_lab_v6";
+  const LEGACY_KEYS = ["prompt_craft_dojo_v5", "prompt_craft_dojo_v4"];
 
   // SM-2 inspired Leitner box intervals (in hours)
   const BOX_INTERVAL_HOURS = [0, 4, 24, 72, 168, 360];
 
-  const BELTS = [
-    { id: "white",  name: "White Belt",  kanji: "白帯", minXp: 0,    color: "#F5F5F4", text: "#1C1917" },
-    { id: "yellow", name: "Yellow Belt", kanji: "黄帯", minXp: 150,  color: "#FEF08A", text: "#713F12" },
-    { id: "orange", name: "Orange Belt", kanji: "橙帯", minXp: 400,  color: "#FDBA74", text: "#7C2D12" },
-    { id: "green",  name: "Green Belt",  kanji: "緑帯", minXp: 750,  color: "#86EFAC", text: "#14532D" },
-    { id: "blue",   name: "Blue Belt",   kanji: "青帯", minXp: 1200, color: "#93C5FD", text: "#1E3A8A" },
-    { id: "brown",  name: "Brown Belt",  kanji: "茶帯", minXp: 1800, color: "#D6A87C", text: "#451A03" },
-    { id: "black",  name: "Black Belt",  kanji: "黒帯", minXp: 2600, color: "#1C1917", text: "#FAF7F0" }
+  // Professional Software Engineering Career Ladder (L1 -> L7)
+  const LEVELS = [
+    { id: "l1", code: "L1", name: "Junior",       minXp: 0,    bg: "#F4F4F5", fg: "#27272A" },
+    { id: "l2", code: "L2", name: "Mid-Level",    minXp: 150,  bg: "#E0F2FE", fg: "#0369A1" },
+    { id: "l3", code: "L3", name: "Senior",       minXp: 400,  bg: "#CCFBF1", fg: "#0F766E" },
+    { id: "l4", code: "L4", name: "Lead",         minXp: 750,  bg: "#DBEAFE", fg: "#1D4ED8" },
+    { id: "l5", code: "L5", name: "Staff",        minXp: 1200, bg: "#FEF3C7", fg: "#B45309" },
+    { id: "l6", code: "L6", name: "Senior Staff", minXp: 1800, bg: "#FFEDD5", fg: "#C2410C" },
+    { id: "l7", code: "L7", name: "Principal",    minXp: 2600, bg: "#18181B", fg: "#FAFAFA" }
   ];
 
   function todayKey(nowMs) {
@@ -34,39 +35,18 @@
       streak: 0,
       bestStreak: 0,
       soundOn: true,
-      theme: null,          // "light" | "dark" | null (auto-detect prefers-color-scheme)
-      dictLang: "zh-en",
+      theme: null,          // "light" | "dark" | null (auto-detect OS)
+      lang: "en",           // "en" | "yue" | "zh-Hant" | "zh-Hans"
       srs: {},              // termId -> { box: 0..5, dueAt: ms, reviews: n, correct: n, lapses: n }
-      completedBuilders: {}, // missionId -> bestRank ("S"|"A"|"B")
-      dailyLog: {}          // "YYYY-MM-DD" -> actions count
+      completedBuilders: {},
+      dailyLog: {}
     };
   }
 
-  function migrateFromV3(rawV3) {
-    const fresh = createDefaultSave();
-    if (!rawV3 || typeof rawV3 !== "object") return fresh;
-    fresh.xp = Number(rawV3.xp) || 0;
-    fresh.streak = Number(rawV3.streak) || 0;
-    fresh.bestStreak = Number(rawV3.bestStreak) || 0;
-    if (typeof rawV3.soundOn === "boolean") fresh.soundOn = rawV3.soundOn;
-    if (rawV3.dictLang === "en" || rawV3.dictLang === "zh-en") fresh.dictLang = rawV3.dictLang;
-
-    const now = Date.now();
-    const counts = rawV3.correctCounts || {};
-    Object.keys(counts).forEach((termId) => {
-      const c = Number(counts[termId]) || 0;
-      if (c > 0) {
-        const box = Math.min(5, c >= 2 ? 3 : 1);
-        fresh.srs[termId] = {
-          box,
-          dueAt: now + BOX_INTERVAL_HOURS[box] * 3600 * 1000,
-          reviews: c,
-          correct: c,
-          lapses: 0
-        };
-      }
-    });
-    return fresh;
+  function normalizeLang(val) {
+    if (val === "en" || val === "yue" || val === "zh-Hant" || val === "zh-Hans") return val;
+    if (val === "zh-en") return "yue";
+    return "en";
   }
 
   function loadSave() {
@@ -77,23 +57,31 @@
         return {
           ...createDefaultSave(),
           ...parsed,
+          lang: normalizeLang(parsed.lang || parsed.dictLang),
           srs: parsed.srs || {},
           completedBuilders: parsed.completedBuilders || {},
           dailyLog: parsed.dailyLog || {}
         };
       }
-      const legacy = global.localStorage.getItem(LEGACY_KEY_V4);
-      if (legacy) {
-        const parsed = JSON.parse(legacy);
-        const migrated = {
-          ...createDefaultSave(),
-          ...parsed,
-          srs: parsed.srs || {},
-          completedBuilders: parsed.completedBuilders || {},
-          dailyLog: parsed.dailyLog || {}
-        };
-        persistSave(migrated);
-        return migrated;
+      for (const key of LEGACY_KEYS) {
+        const legacy = global.localStorage.getItem(key);
+        if (legacy) {
+          const parsed = JSON.parse(legacy);
+          const migrated = {
+            ...createDefaultSave(),
+            xp: Number(parsed.xp) || 0,
+            streak: Number(parsed.streak) || 0,
+            bestStreak: Number(parsed.bestStreak) || 0,
+            soundOn: typeof parsed.soundOn === "boolean" ? parsed.soundOn : true,
+            theme: parsed.theme || null,
+            lang: normalizeLang(parsed.lang || parsed.dictLang),
+            srs: parsed.srs || {},
+            completedBuilders: parsed.completedBuilders || {},
+            dailyLog: parsed.dailyLog || {}
+          };
+          persistSave(migrated);
+          return migrated;
+        }
       }
       return createDefaultSave();
     } catch {
@@ -127,7 +115,7 @@
     } else {
       next.lapses += 1;
       next.box = 0;
-      next.dueAt = now; // Immediately due for SRS review
+      next.dueAt = now;
       save.streak = 0;
     }
 
@@ -173,27 +161,34 @@
       .sort((a, b) => {
         const ea = save.srs[a.id];
         const eb = save.srs[b.id];
-        // Box 0 (missed) first, then oldest dueAt
         if (ea.box !== eb.box) return ea.box - eb.box;
         return ea.dueAt - eb.dueAt;
       })
       .map((t) => t.id);
   }
 
-  function getBeltInfo(xp) {
-    let current = BELTS[0];
-    let next = BELTS[1];
-    for (let i = 0; i < BELTS.length; i++) {
-      if (xp >= BELTS[i].minXp) {
-        current = BELTS[i];
-        next = BELTS[i + 1] || null;
-      }
+  function getLevelInfo(xp, localizedNames) {
+    let idx = 0;
+    for (let i = 0; i < LEVELS.length; i++) {
+      if (xp >= LEVELS[i].minXp) idx = i;
     }
+    const base = LEVELS[idx];
+    const nextBase = LEVELS[idx + 1] || null;
+    const current = {
+      ...base,
+      displayName: localizedNames && localizedNames[idx] ? localizedNames[idx] : base.name
+    };
+    const next = nextBase
+      ? {
+          ...nextBase,
+          displayName: localizedNames && localizedNames[idx + 1] ? localizedNames[idx + 1] : nextBase.name
+        }
+      : null;
     const pct = next
-      ? Math.min(100, Math.round(((xp - current.minXp) / (next.minXp - current.minXp)) * 100))
+      ? Math.min(100, Math.round(((xp - base.minXp) / (nextBase.minXp - base.minXp)) * 100))
       : 100;
-    const xpToNext = next ? Math.max(0, next.minXp - xp) : 0;
-    return { current, next, pct, xpToNext };
+    const xpToNext = next ? Math.max(0, nextBase.minXp - xp) : 0;
+    return { current, next, pct, xpToNext, index: idx };
   }
 
   function getDomainAnalytics(save, terms, domains, nowMs) {
@@ -221,21 +216,13 @@
 
       const pct = domTerms.length ? Math.round((mastered / domTerms.length) * 100) : 0;
       const accuracy = totalReviews > 0 ? Math.round((totalCorrect / totalReviews) * 100) : null;
-      return {
-        domain: dom,
-        total: domTerms.length,
-        mastered,
-        learning,
-        due,
-        pct,
-        accuracy
-      };
+      return { domain: dom, total: domTerms.length, mastered, learning, due, pct, accuracy };
     });
   }
 
   function getWeakestTerms(save, terms, limit) {
     const cap = limit || 5;
-    const reviewed = terms
+    return terms
       .filter((t) => save.srs[t.id] && save.srs[t.id].reviews > 0)
       .map((t) => {
         const e = save.srs[t.id];
@@ -243,8 +230,8 @@
         const weaknessScore = e.lapses * 3 + (5 - e.box) + (1 - acc) * 2;
         return { term: t, entry: e, acc: Math.round(acc * 100), weaknessScore };
       })
-      .sort((a, b) => b.weaknessScore - a.weaknessScore);
-    return reviewed.slice(0, cap);
+      .sort((a, b) => b.weaknessScore - a.weaknessScore)
+      .slice(0, cap);
   }
 
   function getLast7Days(save, nowMs) {
@@ -254,36 +241,32 @@
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now - i * 86400000);
       const key = todayKey(d.getTime());
-      out.push({
-        key,
-        label: dayNames[d.getDay()],
-        count: save.dailyLog[key] || 0,
-        isToday: i === 0
-      });
+      out.push({ key, label: dayNames[d.getDay()], count: save.dailyLog[key] || 0, isToday: i === 0 });
     }
     return out;
   }
 
-  function buildShareCardText(save, terms, domains, builderCount) {
-    const belt = getBeltInfo(save.xp);
+  function buildShareCardText(save, terms, domains, builderCount, pack) {
+    const lvl = getLevelInfo(save.xp, pack && pack.levelNames);
     const analytics = getDomainAnalytics(save, terms, domains);
     const totalMastered = analytics.reduce((acc, a) => acc + a.mastered, 0);
     const buildersDone = Object.keys(save.completedBuilders || {}).length;
     const lines = [
-      `🥋 Vibe Code Dojo — ${belt.current.name} (${belt.current.kanji})`,
-      `★ ${save.xp} XP | 🔥 Best Streak: ${save.bestStreak} | Mastered: ${totalMastered}/${terms.length}`,
-      `🧩 Prompt Builder Missions: ${buildersDone}/${builderCount}`,
-      ...analytics.map(
-        (a) => `• ${a.domain.short}: ${a.mastered}/${a.total} (${a.pct}%${a.accuracy !== null ? `, ${a.accuracy}% acc` : ""})`
-      ),
-      `Play live: https://jasonckh1215-sys.github.io/prompt-craft-dojo/`
+      `VibeCode Lab — ${lvl.current.code} ${lvl.current.displayName}`,
+      `XP: ${save.xp} | Best Streak: ${save.bestStreak} | Mastered: ${totalMastered}/${terms.length}`,
+      `Prompt Builder: ${buildersDone}/${builderCount}`,
+      ...analytics.map((a) => {
+        const shortName = pack && pack.domainShort ? pack.domainShort[a.domain.id] : a.domain.short;
+        return `- ${shortName}: ${a.mastered}/${a.total} (${a.pct}%${a.accuracy !== null ? `, ${a.accuracy}% acc` : ""})`;
+      }),
+      `Live: https://jasonckh1215-sys.github.io/prompt-craft-dojo/`
     ];
     return lines.join("\n");
   }
 
   global.DOJO_SRS = {
     STORAGE_KEY,
-    BELTS,
+    LEVELS,
     BOX_INTERVAL_HOURS,
     createDefaultSave,
     loadSave,
@@ -293,7 +276,7 @@
     getTermStatus,
     isTermDue,
     getDueTermIds,
-    getBeltInfo,
+    getLevelInfo,
     getDomainAnalytics,
     getWeakestTerms,
     getLast7Days,
