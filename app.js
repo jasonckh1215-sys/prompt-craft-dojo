@@ -1,10 +1,10 @@
-// Prompt Craft Dojo (100-Word Authority Edition) — Mobile-First Engine
+// Prompt Craft Dojo — Flagship Controller (Surgery · Builder · Swipe · 100 Dict · SRS Due · Rank)
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "prompt_craft_dojo_v3";
-  const ROUND_SIZE = 10; // Bite-sized 10-card phone rounds across all 100 terms
-  const { domains, terms, richSurgeries } = window.DOJO_DATA;
+  const ROUND_SIZE = 10;
+  const { domains, terms, richSurgeries, builderMissions } = window.DOJO_DATA;
+  const SRS = window.DOJO_SRS;
 
   const domainMap = Object.fromEntries(domains.map((d) => [d.id, d]));
   const termMap = Object.fromEntries(terms.map((t) => [t.id, t]));
@@ -28,7 +28,17 @@
       .replace(/"/g, "&quot;");
   }
 
-  // Build unified playable case for EVERY ONE of the 100 terms
+  function highlightTermInFixedPrompt(fixedPrompt, termText) {
+    const escapedPrompt = escapeHtml(fixedPrompt);
+    const escapedTerm = escapeHtml(termText);
+    const regex = new RegExp(`(${escapedTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "i");
+    if (regex.test(escapedPrompt)) {
+      return escapedPrompt.replace(regex, '<span class="fixed-chip">$1</span>');
+    }
+    return `${escapedPrompt} <span class="fixed-chip">${escapedTerm}</span>`;
+  }
+
+  // Unified Surgery Cases for ALL 100 Terms
   function buildAllCases() {
     const byDomain = { ai: [], ui: [], copy: [] };
     terms.forEach((t) => {
@@ -39,9 +49,7 @@
       if (richByAnswerId[t.id]) {
         return { ...richByAnswerId[t.id], hasDiff: true };
       }
-      // Pick 3 deterministic-pool same-domain distractors
-      const sameDomainOthers = byDomain[t.domain].filter((id) => id !== t.id);
-      const distractors = shuffle(sameDomainOthers).slice(0, 3);
+      const distractors = shuffle(byDomain[t.domain].filter((id) => id !== t.id)).slice(0, 3);
       return {
         id: `case-${t.id}`,
         domain: t.domain,
@@ -58,64 +66,42 @@
   }
 
   const allCases = buildAllCases();
-  const caseById = Object.fromEntries(allCases.map((c) => [c.id, c]));
   const caseByAnswerId = Object.fromEntries(allCases.map((c) => [c.answerId, c]));
 
-  // --- Persistence ---
-  function defaultSave() {
-    return {
-      xp: 0,
-      streak: 0,
-      bestStreak: 0,
-      soundOn: true,
-      dictLang: "zh-en", // 80% HK Cantonese + 20% English pro terms
-      correctCounts: {}, // termId -> integer (>= 2 means Mastered)
-      mistakeQueue: []   // array of case IDs
-    };
-  }
+  let save = SRS.loadSave();
 
-  function loadSave() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultSave();
-      const parsed = JSON.parse(raw);
-      return {
-        ...defaultSave(),
-        ...parsed,
-        correctCounts: parsed.correctCounts || {},
-        mistakeQueue: Array.isArray(parsed.mistakeQueue)
-          ? parsed.mistakeQueue.filter((id) => Boolean(caseById[id]))
-          : []
-      };
-    } catch {
-      return defaultSave();
-    }
-  }
-
-  function persistSave() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
-    } catch {
-      // Ignore storage quota / private-mode errors
-    }
-  }
-
-  let save = loadSave();
-
-  // --- UI / Session State ---
+  // --- UI State ---
   const state = {
-    mode: "surgery",     // "surgery" | "glossary" | "review"
-    domainFilter: "all", // "all" | "ai" | "ui" | "copy"
+    mode: "play",          // "play" | "glossary" | "due" | "rank"
+    playSubMode: "surgery", // "surgery" | "builder" | "swipe"
+    domainFilter: "all",
     searchQuery: "",
+
+    // Surgery / SRS Due round state
     deck: [],
     index: 0,
     choices: [],
     selectedId: null,
     sessionCorrect: 0,
-    sessionTotal: 0
+    sessionTotal: 0,
+
+    // Prompt Builder state
+    builderDeck: [],
+    builderIndex: 0,
+    builderSlots: [null, null, null],
+    builderTiles: [],
+    builderSubmitted: false,
+    builderResult: null,
+
+    // Swipe Flashcards state
+    swipeDeck: [],
+    swipeIndex: 0,
+    swipeFlipped: false,
+    swipeGotIt: 0,
+    swipeAgain: 0
   };
 
-  // --- Subtle Synthesized Tactile Web Audio ---
+  // --- Subtle Web Audio Synth (Pentatonic Chimes) ---
   let audioCtx = null;
   function playTone(type) {
     if (!save.soundOn) return;
@@ -133,31 +119,41 @@
       gain.connect(audioCtx.destination);
 
       if (type === "correct") {
+        const boost = Math.min(4, save.streak) * 45;
         osc.type = "triangle";
-        osc.frequency.setValueAtTime(523.25, now);
-        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(523.25 + boost, now);
+        osc.frequency.setValueAtTime(659.25 + boost, now + 0.075);
         gain.gain.setValueAtTime(0.08, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
         osc.start(now);
         osc.stop(now + 0.25);
+      } else if (type === "fanfare") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(783.99, now + 0.16);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.start(now);
+        osc.stop(now + 0.38);
       } else if (type === "wrong") {
         osc.type = "sine";
         osc.frequency.setValueAtTime(220, now);
-        osc.frequency.linearRampToValueAtTime(175, now + 0.16);
+        osc.frequency.linearRampToValueAtTime(170, now + 0.16);
         gain.gain.setValueAtTime(0.08, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
         osc.start(now);
         osc.stop(now + 0.21);
       } else {
         osc.type = "sine";
-        osc.frequency.setValueAtTime(380, now);
-        gain.gain.setValueAtTime(0.04, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.frequency.setValueAtTime(390, now);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
         osc.start(now);
-        osc.stop(now + 0.06);
+        osc.stop(now + 0.055);
       }
     } catch {
-      // Ignore audio errors
+      // Ignore Web Audio errors
     }
   }
 
@@ -167,21 +163,22 @@
     el.textContent = msg;
     el.classList.add("is-visible");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("is-visible"), 1800);
+    toastTimer = setTimeout(() => el.classList.remove("is-visible"), 1900);
   }
 
-  function copyText(text) {
+  function copyText(text, successMsg) {
+    const msg = successMsg || "Copied to clipboard";
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(
-        () => showToast("Copied to clipboard"),
-        () => fallbackCopy(text)
+        () => showToast(msg),
+        () => fallbackCopy(text, msg)
       );
     } else {
-      fallbackCopy(text);
+      fallbackCopy(text, msg);
     }
   }
 
-  function fallbackCopy(text) {
+  function fallbackCopy(text, msg) {
     const ta = document.createElement("textarea");
     ta.value = text;
     ta.style.position = "fixed";
@@ -190,84 +187,76 @@
     ta.select();
     try {
       document.execCommand("copy");
-      showToast("Copied to clipboard");
+      showToast(msg);
     } catch {
       showToast("Copy unavailable");
     }
     document.body.removeChild(ta);
   }
 
-  function highlightTermInFixedPrompt(fixedPrompt, termText) {
-    const escapedPrompt = escapeHtml(fixedPrompt);
-    const escapedTerm = escapeHtml(termText);
-    const regex = new RegExp(`(${escapedTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "i");
-    if (regex.test(escapedPrompt)) {
-      return escapedPrompt.replace(regex, '<span class="fixed-chip">$1</span>');
-    }
-    return `${escapedPrompt} <span class="fixed-chip">${escapedTerm}</span>`;
-  }
+  // --- SRS-Prioritized Deck Builders ---
+  function startSurgeryDeck(domainFilter, customTermIds) {
+    if (domainFilter !== undefined) state.domainFilter = domainFilter;
+    let selectedCases;
 
-  function getMasteryStatus(termId) {
-    const c = caseByAnswerId[termId];
-    if (c && save.mistakeQueue.includes(c.id)) return "missed";
-    const count = save.correctCounts[termId] || 0;
-    if (count >= 2) return "mastered";
-    if (count === 1) return "learning";
-    return "new";
-  }
+    if (Array.isArray(customTermIds) && customTermIds.length > 0) {
+      selectedCases = customTermIds.map((id) => caseByAnswerId[id]).filter(Boolean);
+    } else {
+      const pool = state.domainFilter === "all"
+        ? allCases
+        : allCases.filter((c) => c.domain === state.domainFilter);
 
-  function countMastered() {
-    return terms.filter((t) => (save.correctCounts[t.id] || 0) >= 2).length;
-  }
+      const now = Date.now();
+      const due = shuffle(pool.filter((c) => SRS.isTermDue(save, c.answerId, now)));
+      const newRich = shuffle(pool.filter((c) => c.hasDiff && SRS.getTermStatus(save, c.answerId, now) === "new"));
+      const newStd = shuffle(pool.filter((c) => !c.hasDiff && SRS.getTermStatus(save, c.answerId, now) === "new"));
+      const learning = shuffle(pool.filter((c) => SRS.getTermStatus(save, c.answerId, now) === "learning"));
+      const mastered = shuffle(pool.filter((c) => SRS.getTermStatus(save, c.answerId, now) === "mastered"));
 
-  // --- Deck Builders (10-card bite-sized rounds across all 100 terms) ---
-  function startSurgeryDeck(domainFilter) {
-    state.domainFilter = domainFilter;
-    const pool = domainFilter === "all"
-      ? allCases
-      : allCases.filter((c) => c.domain === domainFilter);
+      const blended = [];
+      const pushUnique = (list, cap) => {
+        for (const item of list) {
+          if (blended.length >= cap) break;
+          if (!blended.some((b) => b.id === item.id)) blended.push(item);
+        }
+      };
 
-    // Prioritize unmastered terms, blending rich Before/After cases and Trigger cases
-    const unmasteredRich = shuffle(pool.filter((c) => c.hasDiff && (save.correctCounts[c.answerId] || 0) < 2));
-    const unmasteredStd = shuffle(pool.filter((c) => !c.hasDiff && (save.correctCounts[c.answerId] || 0) < 2));
-    const mastered = shuffle(pool.filter((c) => (save.correctCounts[c.answerId] || 0) >= 2));
-
-    const blended = [];
-    let r = 0;
-    let s = 0;
-    while (blended.length < ROUND_SIZE && (r < unmasteredRich.length || s < unmasteredStd.length)) {
-      if (r < unmasteredRich.length) blended.push(unmasteredRich[r++]);
-      if (blended.length < ROUND_SIZE && s < unmasteredStd.length) blended.push(unmasteredStd[s++]);
-    }
-    let m = 0;
-    while (blended.length < ROUND_SIZE && m < mastered.length) {
-      blended.push(mastered[m++]);
+      pushUnique(due, ROUND_SIZE);
+      // Interleave rich Before/After and Trigger cards for fresh learning variety
+      let r = 0;
+      let s = 0;
+      while (blended.length < ROUND_SIZE && (r < newRich.length || s < newStd.length)) {
+        if (r < newRich.length) pushUnique([newRich[r++]], ROUND_SIZE);
+        if (s < newStd.length) pushUnique([newStd[s++]], ROUND_SIZE);
+      }
+      pushUnique(learning, ROUND_SIZE);
+      pushUnique(mastered, ROUND_SIZE);
+      selectedCases = shuffle(blended);
     }
 
-    state.deck = shuffle(blended);
+    state.deck = selectedCases;
     state.index = 0;
     state.sessionCorrect = 0;
     state.sessionTotal = 0;
-    prepareCard();
+    prepareSurgeryCard();
   }
 
-  function startReviewDeck() {
-    const pool = save.mistakeQueue.map((id) => caseById[id]).filter(Boolean);
-    state.deck = shuffle(pool);
+  function startDueDeck() {
+    const dueIds = SRS.getDueTermIds(save, terms);
+    state.deck = dueIds.map((id) => caseByAnswerId[id]).filter(Boolean);
     state.index = 0;
     state.sessionCorrect = 0;
     state.sessionTotal = 0;
-    prepareCard();
+    prepareSurgeryCard();
   }
 
-  function prepareCard() {
+  function prepareSurgeryCard() {
     state.selectedId = null;
     const current = state.deck[state.index];
     if (!current) {
       state.choices = [];
       return;
     }
-    // Re-shuffle fresh same-domain distractors for non-rich cases so replays feel varied
     let distractorIds = current.distractorIds;
     if (!current.hasDiff) {
       const others = terms
@@ -275,63 +264,198 @@
         .map((t) => t.id);
       distractorIds = shuffle(others).slice(0, 3);
     }
-    const ids = [current.answerId, ...distractorIds];
-    state.choices = shuffle(ids.map((id) => termMap[id]).filter(Boolean));
+    state.choices = shuffle([current.answerId, ...distractorIds].map((id) => termMap[id]).filter(Boolean));
   }
 
-  // --- Answer Handling ---
-  function submitAnswer(termId) {
+  function startBuilderDeck(domainFilter) {
+    if (domainFilter !== undefined) state.domainFilter = domainFilter;
+    const pool = state.domainFilter === "all"
+      ? builderMissions
+      : builderMissions.filter((m) => m.domain === state.domainFilter);
+    const unplayed = pool.filter((m) => !save.completedBuilders[m.id]);
+    const played = pool.filter((m) => Boolean(save.completedBuilders[m.id]));
+    state.builderDeck = [...unplayed, ...played];
+    state.builderIndex = 0;
+    prepareBuilderMission();
+  }
+
+  function prepareBuilderMission() {
+    state.builderSlots = [null, null, null];
+    state.builderSubmitted = false;
+    state.builderResult = null;
+    const mission = state.builderDeck[state.builderIndex];
+    if (!mission) {
+      state.builderTiles = [];
+      return;
+    }
+    const tileIds = [
+      ...mission.slots.map((s) => s.targetId),
+      ...mission.distractorIds
+    ];
+    state.builderTiles = shuffle(tileIds.map((id) => termMap[id]).filter(Boolean));
+  }
+
+  function startSwipeDeck(domainFilter) {
+    if (domainFilter !== undefined) state.domainFilter = domainFilter;
+    const pool = state.domainFilter === "all"
+      ? terms
+      : terms.filter((t) => t.domain === state.domainFilter);
+    const now = Date.now();
+    const due = shuffle(pool.filter((t) => SRS.isTermDue(save, t.id, now)));
+    const fresh = shuffle(pool.filter((t) => SRS.getTermStatus(save, t.id, now) === "new"));
+    const rest = shuffle(pool.filter((t) => !SRS.isTermDue(save, t.id, now) && SRS.getTermStatus(save, t.id, now) !== "new"));
+    state.swipeDeck = [...due, ...fresh, ...rest].slice(0, ROUND_SIZE);
+    state.swipeIndex = 0;
+    state.swipeFlipped = false;
+    state.swipeGotIt = 0;
+    state.swipeAgain = 0;
+  }
+
+  // --- Interaction Handlers ---
+  function submitSurgeryAnswer(termId) {
     const current = state.deck[state.index];
     if (!current || state.selectedId !== null) return;
 
     state.selectedId = termId;
     state.sessionTotal += 1;
     const isCorrect = termId === current.answerId;
+    if (isCorrect) state.sessionCorrect += 1;
 
-    if (isCorrect) {
-      state.sessionCorrect += 1;
-      save.streak += 1;
-      save.bestStreak = Math.max(save.bestStreak, save.streak);
-      const bonus = save.streak >= 3 ? 5 : 0;
-      save.xp += 15 + bonus;
-      save.correctCounts[current.answerId] = (save.correctCounts[current.answerId] || 0) + 1;
-      save.mistakeQueue = save.mistakeQueue.filter((id) => id !== current.id);
-      playTone("correct");
+    const prevBelt = SRS.getBeltInfo(save.xp).current.id;
+    SRS.recordTermReview(save, current.answerId, isCorrect);
+    SRS.persistSave(save);
+
+    const newBelt = SRS.getBeltInfo(save.xp).current;
+    if (newBelt.id !== prevBelt) {
+      playTone("fanfare");
+      showToast(`🥋 Belt Up! ${newBelt.name} (${newBelt.kanji})`);
     } else {
-      save.streak = 0;
-      if (!save.mistakeQueue.includes(current.id)) {
-        save.mistakeQueue.push(current.id);
-      }
-      playTone("wrong");
+      playTone(isCorrect ? "correct" : "wrong");
     }
 
-    persistSave();
     renderAll();
+
+    if (isCorrect && save.streak >= 3) {
+      const streakEl = document.querySelector(".stat-streak");
+      if (streakEl) {
+        streakEl.classList.remove("is-pop");
+        void streakEl.offsetWidth;
+        streakEl.classList.add("is-pop");
+      }
+    }
   }
 
-  function nextCard() {
+  function nextSurgeryCard() {
     if (state.index < state.deck.length) {
       state.index += 1;
-      prepareCard();
+      prepareSurgeryCard();
       playTone("click");
       renderAll();
       window.scrollTo({ top: 0, behavior: "instant" });
     }
   }
 
-  // --- Rendering ---
+  function tapBuilderTile(termId) {
+    if (state.builderSubmitted) return;
+    if (state.builderSlots.includes(termId)) return;
+    const emptyIdx = state.builderSlots.indexOf(null);
+    if (emptyIdx === -1) return;
+    state.builderSlots[emptyIdx] = termId;
+    playTone("click");
+    renderAll();
+  }
+
+  function clearBuilderSlot(slotIdx) {
+    if (state.builderSubmitted) return;
+    if (state.builderSlots[slotIdx] === null) return;
+    state.builderSlots[slotIdx] = null;
+    playTone("click");
+    renderAll();
+  }
+
+  function evaluateBuilderMission() {
+    const mission = state.builderDeck[state.builderIndex];
+    if (!mission || state.builderSubmitted || state.builderSlots.includes(null)) return;
+
+    const targetIds = mission.slots.map((s) => s.targetId);
+    let exactMatches = 0;
+    let setMatches = 0;
+    const slotStatuses = state.builderSlots.map((chosenId, i) => {
+      const isExact = chosenId === targetIds[i];
+      const inSet = targetIds.includes(chosenId);
+      if (isExact) exactMatches += 1;
+      if (inSet) setMatches += 1;
+      return isExact ? "exact" : inSet ? "swapped" : "wrong";
+    });
+
+    // Credit SRS for all 3 mission terms based on accuracy
+    targetIds.forEach((tid, i) => {
+      SRS.recordTermReview(save, tid, state.builderSlots[i] === tid || state.builderSlots.includes(tid));
+    });
+
+    let rank = "B";
+    let xpAward = 10;
+    if (exactMatches === 3 || setMatches === 3) {
+      rank = exactMatches === 3 ? "S" : "A";
+      xpAward = rank === "S" ? 40 : 25;
+    } else if (setMatches === 2) {
+      rank = "A";
+      xpAward = 20;
+    }
+
+    SRS.recordBuilderCompletion(save, mission.id, rank, xpAward);
+    SRS.persistSave(save);
+
+    state.builderSubmitted = true;
+    state.builderResult = { rank, xpAward, exactMatches, setMatches, slotStatuses };
+    playTone(rank === "S" ? "fanfare" : rank === "A" ? "correct" : "wrong");
+    renderAll();
+  }
+
+  function nextBuilderMission() {
+    state.builderIndex = (state.builderIndex + 1) % state.builderDeck.length;
+    prepareBuilderMission();
+    playTone("click");
+    renderAll();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function commitSwipe(isGotIt) {
+    const term = state.swipeDeck[state.swipeIndex];
+    if (!term) return;
+
+    if (isGotIt) state.swipeGotIt += 1;
+    else state.swipeAgain += 1;
+
+    SRS.recordTermReview(save, term.id, isGotIt);
+    SRS.persistSave(save);
+    playTone(isGotIt ? "correct" : "wrong");
+
+    state.swipeIndex += 1;
+    state.swipeFlipped = false;
+    renderAll();
+  }
+
+  // --- Shared UI Builders ---
   function renderHud() {
+    const belt = SRS.getBeltInfo(save.xp).current;
+    const beltBtn = document.getElementById("hud-belt");
+    beltBtn.textContent = belt.kanji;
+    beltBtn.style.background = belt.color;
+    beltBtn.style.color = belt.text;
+    beltBtn.title = `${belt.name} (${belt.kanji}) — Tap for Rank Dashboard`;
+
     document.getElementById("hud-streak").textContent = String(save.streak);
     document.getElementById("hud-xp").textContent = String(save.xp);
-    document.getElementById("hud-mastered").textContent = `${countMastered()}/${terms.length}`;
 
     const soundBtn = document.getElementById("btn-sound");
     soundBtn.setAttribute("aria-pressed", String(save.soundOn));
     document.getElementById("sound-icon").textContent = save.soundOn ? "🔊" : "🔇";
 
-    const reviewBadge = document.getElementById("tab-review-badge");
-    reviewBadge.textContent = String(save.mistakeQueue.length);
-    reviewBadge.classList.toggle("is-zero", save.mistakeQueue.length === 0);
+    const dueCount = SRS.getDueTermIds(save, terms).length;
+    const dueBadge = document.getElementById("tab-due-badge");
+    dueBadge.textContent = String(dueCount);
+    dueBadge.classList.toggle("is-zero", dueCount === 0);
 
     document.querySelectorAll(".mode-tab").forEach((btn) => {
       const active = btn.dataset.mode === state.mode;
@@ -347,8 +471,10 @@
     const statusEl = document.getElementById("mobile-sticky-status");
     const nextBtn = document.getElementById("btn-mobile-next");
 
-    const isQuiz = state.mode === "surgery" || state.mode === "review";
-    const current = isQuiz ? state.deck[state.index] : null;
+    const isSurgery =
+      (state.mode === "play" && state.playSubMode === "surgery") ||
+      state.mode === "due";
+    const current = isSurgery ? state.deck[state.index] : null;
     const show = Boolean(current && state.selectedId !== null);
 
     bar.hidden = !show;
@@ -358,10 +484,47 @@
       const isCorrect = state.selectedId === current.answerId;
       const ans = termMap[current.answerId];
       statusEl.textContent = isCorrect
-        ? `✓ +${save.streak >= 3 ? 20 : 15} XP · ${ans.term}`
+        ? `✓ ${ans.term}`
         : `✗ Ans: ${ans.term}`;
       nextBtn.textContent = state.index + 1 < state.deck.length ? "Next →" : "Summary →";
     }
+  }
+
+  function renderPlaySubmodeBar() {
+    const submodes = [
+      { id: "surgery", label: "⚡ Surgery" },
+      { id: "builder", label: "🧩 Builder (12)" },
+      { id: "swipe",   label: "🃏 Swipe" }
+    ];
+    return `
+      <div class="submode-bar" role="tablist" aria-label="Play modes">
+        ${submodes
+          .map(
+            (m) => `
+          <button type="button" role="tab"
+            aria-selected="${state.playSubMode === m.id}"
+            class="submode-btn ${state.playSubMode === m.id ? "is-active" : ""}"
+            data-submode="${m.id}">
+            ${m.label}
+          </button>`
+          )
+          .join("")}
+      </div>`;
+  }
+
+  function bindPlaySubmodeBar() {
+    document.querySelectorAll(".submode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextSub = btn.dataset.submode;
+        if (nextSub === state.playSubMode) return;
+        state.playSubMode = nextSub;
+        playTone("click");
+        if (nextSub === "surgery") startSurgeryDeck(state.domainFilter);
+        else if (nextSub === "builder") startBuilderDeck(state.domainFilter);
+        else if (nextSub === "swipe") startSwipeDeck(state.domainFilter);
+        renderAll();
+      });
+    });
   }
 
   function renderFilterPills(showSearch) {
@@ -395,25 +558,43 @@
     return `<div class="filter-row"><div class="filter-pills">${domainButtons}</div>${searchHtml}</div>`;
   }
 
-  function renderSurgeryStage(isReviewMode) {
+  function bindFilterPills() {
+    document.querySelectorAll(".filter-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const nextDomain = pill.dataset.domain;
+        playTone("click");
+        state.domainFilter = nextDomain;
+        if (state.mode === "play") {
+          if (state.playSubMode === "surgery") startSurgeryDeck(nextDomain);
+          else if (state.playSubMode === "builder") startBuilderDeck(nextDomain);
+          else if (state.playSubMode === "swipe") startSwipeDeck(nextDomain);
+        }
+        renderAll();
+      });
+    });
+  }
+
+  // --- VIEW 1: PROMPT SURGERY & SRS DUE ---
+  function renderSurgeryStage(isDueMode) {
     const stage = document.getElementById("stage");
     const total = state.deck.length;
+    const headerBar = isDueMode ? "" : renderPlaySubmodeBar();
 
-    if (isReviewMode && total === 0) {
+    if (isDueMode && total === 0) {
       stage.innerHTML = `
         <section class="state-card">
           <div class="state-emoji" aria-hidden="true">🎯</div>
-          <h2 class="state-title">Mistake Deck is Clear</h2>
+          <h2 class="state-title">SRS Review Queue Clear!</h2>
           <p class="state-sub">
-            Zero missed terms waiting. Play a quick 10-card round to keep mastering all 100 authoritative terms — any slip lands here automatically.
+            Zero terms currently due for spaced repetition. Jump into Prompt Surgery, Prompt Builder, or Swipe Deck to learn more of the 100 authoritative terms.
           </p>
           <div class="state-actions">
-            <button type="button" class="primary-btn" id="btn-go-surgery">Start 10-Card Round</button>
-            <button type="button" class="secondary-btn" id="btn-go-glossary">Open 100-Word Dict</button>
+            <button type="button" class="primary-btn" id="btn-go-play">Start 10-Card Round</button>
+            <button type="button" class="secondary-btn" id="btn-go-builder">Try Prompt Builder</button>
           </div>
         </section>`;
-      document.getElementById("btn-go-surgery").addEventListener("click", () => switchMode("surgery"));
-      document.getElementById("btn-go-glossary").addEventListener("click", () => switchMode("glossary"));
+      document.getElementById("btn-go-play").addEventListener("click", () => switchMode("play", "surgery"));
+      document.getElementById("btn-go-builder").addEventListener("click", () => switchMode("play", "builder"));
       return;
     }
 
@@ -421,37 +602,43 @@
       const accuracy = state.sessionTotal > 0
         ? Math.round((state.sessionCorrect / state.sessionTotal) * 100)
         : 100;
+      const belt = SRS.getBeltInfo(save.xp).current;
+      const masteredCount = terms.filter((t) => SRS.getTermStatus(save, t.id) === "mastered").length;
+      const dueCount = SRS.getDueTermIds(save, terms).length;
+
       stage.innerHTML = `
-        ${!isReviewMode ? renderFilterPills(false) : ""}
+        ${headerBar}
+        ${!isDueMode ? renderFilterPills(false) : ""}
         <section class="state-card">
           <div class="state-emoji" aria-hidden="true">${accuracy >= 80 ? "🏆" : "💪"}</div>
-          <h2 class="state-title">${isReviewMode ? "Review Deck Cleared!" : "10-Card Round Complete"}</h2>
+          <h2 class="state-title">${isDueMode ? "SRS Queue Cleared!" : "10-Card Round Complete"}</h2>
           <p class="state-sub">
             You nailed ${state.sessionCorrect} of ${state.sessionTotal} prompts (${accuracy}% accuracy).
-            ${save.mistakeQueue.length > 0 ? `${save.mistakeQueue.length} missed term(s) queued in Mistakes.` : "Zero open mistakes."}
+            Your Spaced Repetition intervals have been updated automatically.
           </p>
           <div class="state-metrics">
+            <span class="stat-pill">${belt.kanji} ${belt.name}</span>
             <span class="stat-pill stat-xp">★ ${save.xp} XP</span>
-            <span class="stat-pill stat-streak">🔥 Best: ${save.bestStreak}</span>
-            <span class="stat-pill stat-mastered">${countMastered()}/${terms.length} Mastered</span>
+            <span class="stat-pill stat-mastered">${masteredCount}/100 Mastered</span>
           </div>
           <div class="state-actions">
             <button type="button" class="primary-btn" id="btn-replay">Next 10-Card Round</button>
-            ${save.mistakeQueue.length > 0
-              ? `<button type="button" class="secondary-btn" id="btn-jump-review">Review ${save.mistakeQueue.length} Mistake(s)</button>`
-              : `<button type="button" class="secondary-btn" id="btn-jump-glossary">Browse 100-Word Dict</button>`}
+            ${dueCount > 0
+              ? `<button type="button" class="secondary-btn" id="btn-jump-due">Review ${dueCount} Due</button>`
+              : `<button type="button" class="secondary-btn" id="btn-jump-rank">View Dojo Rank</button>`}
           </div>
         </section>`;
+      bindPlaySubmodeBar();
       bindFilterPills();
       document.getElementById("btn-replay").addEventListener("click", () => {
-        if (isReviewMode) startReviewDeck();
+        if (isDueMode) startDueDeck();
         else startSurgeryDeck(state.domainFilter);
         renderAll();
       });
-      const reviewJump = document.getElementById("btn-jump-review");
-      if (reviewJump) reviewJump.addEventListener("click", () => switchMode("review"));
-      const glossJump = document.getElementById("btn-jump-glossary");
-      if (glossJump) glossJump.addEventListener("click", () => switchMode("glossary"));
+      const dueBtn = document.getElementById("btn-jump-due");
+      if (dueBtn) dueBtn.addEventListener("click", () => switchMode("due"));
+      const rankBtn = document.getElementById("btn-jump-rank");
+      if (rankBtn) rankBtn.addEventListener("click", () => switchMode("rank"));
       return;
     }
 
@@ -500,10 +687,10 @@
       <div class="feedback-panel ${isCorrect ? "is-correct" : "is-wrong"}">
         <div class="feedback-head">
           <div class="feedback-verdict">
-            <span>${isCorrect ? "✓ Sharp Upgrade!" : "✗ Missed — Saved to Mistakes"}</span>
+            <span>${isCorrect ? "✓ Sharp Upgrade!" : "✗ Missed — Scheduled in SRS Due"}</span>
           </div>
           <span class="domain-stamp domain-${current.domain}">
-            ${isCorrect ? `+${save.streak >= 3 ? 20 : 15} XP` : `Answer: ${escapeHtml(answerTerm.term)}`}
+            ${isCorrect ? `Box ${(save.srs[current.answerId]?.box || 1)}/5` : `Answer: ${escapeHtml(answerTerm.term)}`}
           </span>
         </div>
         <div class="authority-row">
@@ -531,12 +718,13 @@
       : "";
 
     stage.innerHTML = `
-      ${!isReviewMode ? renderFilterPills(false) : ""}
+      ${headerBar}
+      ${!isDueMode ? renderFilterPills(false) : ""}
       <div class="progress-wrap">
         <div class="progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
           <div class="progress-fill" style="width:${pct}%"></div>
         </div>
-        <span class="progress-label">${isReviewMode ? "Review" : "Round"} ${state.index + 1} / ${total}</span>
+        <span class="progress-label">${isDueMode ? "SRS Due" : "Round"} ${state.index + 1} / ${total}</span>
       </div>
 
       <section class="card">
@@ -545,30 +733,346 @@
           <span class="scenario-tag">${escapeHtml(current.context)}</span>
         </div>
 
-        <div class="prompt-board">
-          “${promptBoardHtml}”
-        </div>
-
+        <div class="prompt-board">“${promptBoardHtml}”</div>
         <p class="prompt-question">Pick the authoritative term that replaces the struck-out vague phrase:</p>
-
         <div class="choices-grid">${choicesHtml}</div>
         ${feedbackHtml}
-      </section>
-    `;
+      </section>`;
 
+    bindPlaySubmodeBar();
     bindFilterPills();
 
     stage.querySelectorAll(".choice-btn").forEach((btn) => {
-      btn.addEventListener("click", () => submitAnswer(btn.dataset.termId));
+      btn.addEventListener("click", () => submitSurgeryAnswer(btn.dataset.termId));
     });
-
     const nextBtn = document.getElementById("btn-next");
-    if (nextBtn) nextBtn.addEventListener("click", nextCard);
-
+    if (nextBtn) nextBtn.addEventListener("click", nextSurgeryCard);
     const copyBtn = document.getElementById("btn-copy-fixed");
     if (copyBtn) copyBtn.addEventListener("click", () => copyText(current.fixedPrompt));
   }
 
+  // --- VIEW 2: PROMPT BUILDER (12 Multi-Term Missions) ---
+  function renderBuilderStage() {
+    const stage = document.getElementById("stage");
+    const mission = state.builderDeck[state.builderIndex];
+    if (!mission) {
+      startBuilderDeck("all");
+      return renderBuilderStage();
+    }
+
+    const dom = domainMap[mission.domain];
+    const filledCount = state.builderSlots.filter(Boolean).length;
+    const strengthPct = state.builderSubmitted
+      ? Math.round((state.builderResult.setMatches / 3) * 100)
+      : Math.round((filledCount / 3) * 100);
+    const bestSaved = save.completedBuilders[mission.id];
+
+    const slotsHtml = mission.slots
+      .map((slot, idx) => {
+        const chosenId = state.builderSlots[idx];
+        const chosenTerm = chosenId ? termMap[chosenId] : null;
+        let cls = "builder-slot";
+        if (state.builderSubmitted) {
+          const st = state.builderResult.slotStatuses[idx];
+          cls += st === "exact" || st === "swapped" ? " is-correct" : " is-wrong";
+        } else if (chosenTerm) {
+          cls += " is-filled";
+        }
+        return `
+          <button type="button" class="${cls}" data-slot-idx="${idx}" ${state.builderSubmitted ? "disabled" : ""}>
+            <span class="slot-purpose">${idx + 1}. ${escapeHtml(slot.label)}</span>
+            ${chosenTerm
+              ? `<span class="slot-value">${escapeHtml(chosenTerm.term)}${!state.builderSubmitted ? " ✕" : ""}</span>`
+              : `<span class="slot-placeholder">Tap a term below</span>`}
+          </button>`;
+      })
+      .join("");
+
+    const tilesHtml = state.builderTiles
+      .map((t) => {
+        const used = state.builderSlots.includes(t.id);
+        return `
+          <button type="button" class="tile-chip ${used ? "is-used" : ""}" data-tile-id="${t.id}" ${used || state.builderSubmitted ? "disabled" : ""}>
+            ${escapeHtml(t.term)}
+          </button>`;
+      })
+      .join("");
+
+    const resultHtml = state.builderSubmitted
+      ? `
+      <div class="feedback-panel ${state.builderResult.rank === "S" ? "is-correct" : state.builderResult.rank === "A" ? "is-neutral" : "is-wrong"}">
+        <div class="feedback-head">
+          <div class="feedback-verdict" style="display:flex;align-items:center;gap:10px;">
+            <span class="rank-stamp rank-${state.builderResult.rank}">${state.builderResult.rank}</span>
+            <span>${state.builderResult.rank === "S" ? "Perfect 3-Term Combo!" : state.builderResult.rank === "A" ? "Strong Combo!" : "Needs Sharper Terms"} (+${state.builderResult.xpAward} XP)</span>
+          </div>
+          <span class="domain-stamp domain-${mission.domain}">${state.builderResult.setMatches}/3 matched</span>
+        </div>
+        <p class="feedback-explain">
+          <strong>Target Combo:</strong> ${mission.slots.map((s) => escapeHtml(termMap[s.targetId].term)).join(" + ")}<br/>
+          ${escapeHtml(mission.cantoInsight)}
+        </p>
+        <div class="diff-grid">
+          <div class="diff-box is-slop">
+            <div class="diff-label">Without Authority Terms</div>
+            <p class="diff-text">${escapeHtml(mission.slopOutput)}</p>
+          </div>
+          <div class="diff-box is-sharp">
+            <div class="diff-label">With Assembled Prompt</div>
+            <p class="diff-text">${escapeHtml(mission.proOutput)}</p>
+          </div>
+        </div>
+        <div class="upgrade-box">
+          <p class="upgrade-code">${escapeHtml(mission.assembledPrompt)}</p>
+          <button type="button" class="copy-btn" id="btn-copy-builder">Copy</button>
+        </div>
+        <div class="feedback-actions">
+          <button type="button" class="secondary-btn" id="btn-retry-builder">Retry</button>
+          <button type="button" class="primary-btn" id="btn-next-builder">Next Mission →</button>
+        </div>
+      </div>`
+      : `
+      <div class="feedback-actions">
+        <button type="button" class="secondary-btn" id="btn-clear-slots" ${filledCount === 0 ? "disabled" : ""}>Clear</button>
+        <button type="button" class="primary-btn" id="btn-run-builder" ${filledCount < 3 ? "disabled" : ""}>Simulate Prompt →</button>
+      </div>`;
+
+    stage.innerHTML = `
+      ${renderPlaySubmodeBar()}
+      ${renderFilterPills(false)}
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${Math.round(((state.builderIndex + 1) / state.builderDeck.length) * 100)}%"></div>
+        </div>
+        <span class="progress-label">Mission ${state.builderIndex + 1} / ${state.builderDeck.length}</span>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="domain-stamp domain-${mission.domain}">${escapeHtml(dom.label)}</span>
+          ${bestSaved ? `<span class="mastery-pill mastery-mastered">Best: Rank ${bestSaved}</span>` : `<span class="scenario-tag">Snap 3 authoritative terms</span>`}
+        </div>
+
+        <h2 class="builder-title">${escapeHtml(mission.title)}</h2>
+        <p class="builder-brief">${escapeHtml(mission.brief)}</p>
+
+        <div class="strength-row">
+          <span class="strength-label">Prompt Strength: ${strengthPct}%</span>
+          <div class="strength-track">
+            <div class="strength-fill ${strengthPct === 100 ? "is-max" : ""}" style="width:${strengthPct}%"></div>
+          </div>
+        </div>
+
+        <div class="slots-list">${slotsHtml}</div>
+
+        <p class="prompt-question">Available Authority Tiles (pick 3, tap any filled slot to remove):</p>
+        <div class="tile-tray">${tilesHtml}</div>
+
+        ${resultHtml}
+      </section>`;
+
+    bindPlaySubmodeBar();
+    bindFilterPills();
+
+    stage.querySelectorAll(".tile-chip").forEach((btn) => {
+      btn.addEventListener("click", () => tapBuilderTile(btn.dataset.tileId));
+    });
+    stage.querySelectorAll(".builder-slot").forEach((btn) => {
+      btn.addEventListener("click", () => clearBuilderSlot(Number(btn.dataset.slotIdx)));
+    });
+    const runBtn = document.getElementById("btn-run-builder");
+    if (runBtn) runBtn.addEventListener("click", evaluateBuilderMission);
+    const clearBtn = document.getElementById("btn-clear-slots");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        state.builderSlots = [null, null, null];
+        playTone("click");
+        renderAll();
+      });
+    }
+    const nextBtn = document.getElementById("btn-next-builder");
+    if (nextBtn) nextBtn.addEventListener("click", nextBuilderMission);
+    const retryBtn = document.getElementById("btn-retry-builder");
+    if (retryBtn) {
+      retryBtn.addEventListener("click", () => {
+        prepareBuilderMission();
+        renderAll();
+      });
+    }
+    const copyBtn = document.getElementById("btn-copy-builder");
+    if (copyBtn) copyBtn.addEventListener("click", () => copyText(mission.assembledPrompt));
+  }
+
+  // --- VIEW 3: SWIPE FLASHCARD DECK (3D Flip + Real Touch Pointer Drag) ---
+  function renderSwipeStage() {
+    const stage = document.getElementById("stage");
+    const total = state.swipeDeck.length;
+
+    if (state.swipeIndex >= total) {
+      stage.innerHTML = `
+        ${renderPlaySubmodeBar()}
+        ${renderFilterPills(false)}
+        <section class="state-card">
+          <div class="state-emoji" aria-hidden="true">🃏</div>
+          <h2 class="state-title">Swipe Deck Complete!</h2>
+          <p class="state-sub">
+            Got It: ${state.swipeGotIt} · Review Again: ${state.swipeAgain}. Every swipe updated your SRS memory curve.
+          </p>
+          <div class="state-actions">
+            <button type="button" class="primary-btn" id="btn-swipe-again">Deal 10 Fresh Cards</button>
+            <button type="button" class="secondary-btn" id="btn-swipe-surgery">Switch to Surgery</button>
+          </div>
+        </section>`;
+      bindPlaySubmodeBar();
+      bindFilterPills();
+      document.getElementById("btn-swipe-again").addEventListener("click", () => {
+        startSwipeDeck(state.domainFilter);
+        renderAll();
+      });
+      document.getElementById("btn-swipe-surgery").addEventListener("click", () => switchMode("play", "surgery"));
+      return;
+    }
+
+    const term = state.swipeDeck[state.swipeIndex];
+    const dom = domainMap[term.domain];
+    const isCanto = save.dictLang === "zh-en";
+    const pct = Math.round(((state.swipeIndex + 1) / total) * 100);
+
+    stage.innerHTML = `
+      ${renderPlaySubmodeBar()}
+      ${renderFilterPills(false)}
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${pct}%"></div>
+        </div>
+        <span class="progress-label">Card ${state.swipeIndex + 1} / ${total}</span>
+      </div>
+
+      <div class="swipe-wrap">
+        <div class="swipe-arena">
+          <div class="swipe-card ${state.swipeFlipped ? "is-flipped" : ""}" id="swipe-card">
+            <span class="swipe-stamp is-right" id="stamp-right">GOT IT ✓</span>
+            <span class="swipe-stamp is-left" id="stamp-left">AGAIN ✕</span>
+            <div class="swipe-inner">
+              <!-- Front Face -->
+              <div class="swipe-face swipe-front">
+                <div class="term-card-top">
+                  <span class="domain-stamp domain-${term.domain}">${escapeHtml(dom.label)}</span>
+                  <span class="authority-badge">${escapeHtml(term.authority)}</span>
+                </div>
+                <h2 class="swipe-term-hero">${escapeHtml(term.term)}</h2>
+                <div class="swipe-replaces-box">
+                  Replaces vague ask:
+                  <span>“${escapeHtml(term.replaces)}”</span>
+                </div>
+                <div class="swipe-tap-hint">Tap card to flip · Drag left (Again) or right (Got It)</div>
+              </div>
+
+              <!-- Back Face -->
+              <div class="swipe-face swipe-back">
+                <div>
+                  <div class="authority-row">
+                    <span class="authority-badge">${escapeHtml(term.authority)}</span>
+                    <span class="authority-doc">${escapeHtml(term.sourceDoc)}</span>
+                  </div>
+                  <p class="term-def">${escapeHtml(isCanto ? term.cantoDef : term.definition)}</p>
+                </div>
+                <p class="term-why">${isCanto ? "點解有效：" : "Why: "}${escapeHtml(isCanto ? term.cantoWhy : term.whyItWorks)}</p>
+                <div class="term-template">
+                  <code>${escapeHtml(term.template)}</code>
+                  <button type="button" class="copy-btn" id="btn-swipe-copy">Copy</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="swipe-controls">
+          <button type="button" class="swipe-btn swipe-btn-again" id="btn-swipe-left">✕ Again</button>
+          <button type="button" class="swipe-btn swipe-btn-flip" id="btn-swipe-flip">↻ Flip</button>
+          <button type="button" class="swipe-btn swipe-btn-gotit" id="btn-swipe-right">✓ Got It</button>
+        </div>
+      </div>`;
+
+    bindPlaySubmodeBar();
+    bindFilterPills();
+
+    const cardEl = document.getElementById("swipe-card");
+    const stampRight = document.getElementById("stamp-right");
+    const stampLeft = document.getElementById("stamp-left");
+
+    // Pointer Drag Physics (Works natively on iPhone touch + Desktop mouse)
+    let startX = 0;
+    let startY = 0;
+    let dx = 0;
+    let dragging = false;
+    let moved = false;
+
+    cardEl.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("#btn-swipe-copy")) return;
+      startX = e.clientX;
+      startY = e.clientY;
+      dx = 0;
+      dragging = true;
+      moved = false;
+      cardEl.classList.add("is-dragging");
+      try { cardEl.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    cardEl.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true;
+      const rot = Math.max(-14, Math.min(14, dx / 18));
+      cardEl.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
+      stampRight.style.opacity = dx > 20 ? String(Math.min(1, dx / 95)) : "0";
+      stampLeft.style.opacity = dx < -20 ? String(Math.min(1, -dx / 95)) : "0";
+    });
+
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      cardEl.classList.remove("is-dragging");
+      if (dx > 90) {
+        cardEl.style.transform = "translateX(360px) rotate(18deg)";
+        setTimeout(() => commitSwipe(true), 140);
+      } else if (dx < -90) {
+        cardEl.style.transform = "translateX(-360px) rotate(-18deg)";
+        setTimeout(() => commitSwipe(false), 140);
+      } else {
+        cardEl.style.transform = "";
+        stampRight.style.opacity = "0";
+        stampLeft.style.opacity = "0";
+        if (!moved) {
+          state.swipeFlipped = !state.swipeFlipped;
+          cardEl.classList.toggle("is-flipped", state.swipeFlipped);
+          playTone("click");
+        }
+      }
+    };
+
+    cardEl.addEventListener("pointerup", endDrag);
+    cardEl.addEventListener("pointercancel", endDrag);
+
+    document.getElementById("btn-swipe-left").addEventListener("click", () => commitSwipe(false));
+    document.getElementById("btn-swipe-right").addEventListener("click", () => commitSwipe(true));
+    document.getElementById("btn-swipe-flip").addEventListener("click", () => {
+      state.swipeFlipped = !state.swipeFlipped;
+      cardEl.classList.toggle("is-flipped", state.swipeFlipped);
+      playTone("click");
+    });
+
+    const copyBtn = document.getElementById("btn-swipe-copy");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        copyText(term.template);
+      });
+    }
+  }
+
+  // --- VIEW 4: 100-WORD AUTHORITY DICTIONARY (粵英 80/20) ---
   function buildGlossaryCardsHtml() {
     const q = state.searchQuery.trim().toLowerCase();
     const isCanto = save.dictLang === "zh-en";
@@ -597,23 +1101,25 @@
          </section>`;
     }
 
+    const statusLabels = {
+      new: "New",
+      learning: "Learning",
+      due: "SRS Due",
+      mastered: "Mastered",
+      missed: "Needs Review"
+    };
+
     const cards = filtered
       .map((t) => {
         const dom = domainMap[t.domain];
-        const status = getMasteryStatus(t.id);
-        const statusLabel = {
-          new: "New",
-          learning: "Learning",
-          mastered: "Mastered",
-          missed: "Needs Review"
-        }[status];
+        const status = SRS.getTermStatus(save, t.id);
         const mainDef = isCanto ? t.cantoDef : t.definition;
         const whyNote = isCanto ? t.cantoWhy : t.whyItWorks;
         return `
           <article class="term-card">
             <div class="term-card-top">
               <span class="domain-stamp domain-${t.domain}">${escapeHtml(dom.short)}</span>
-              <span class="mastery-pill mastery-${status}">${statusLabel}</span>
+              <span class="mastery-pill mastery-${status}">${statusLabels[status]}</span>
             </div>
             <h2 class="term-name">${escapeHtml(t.term)}</h2>
             <div class="authority-row">
@@ -660,7 +1166,7 @@
     stage.querySelectorAll(".lang-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         save.dictLang = btn.dataset.lang;
-        persistSave();
+        SRS.persistSave(save);
         playTone("click");
         stage.querySelectorAll(".lang-btn").forEach((b) =>
           b.classList.toggle("is-active", b.dataset.lang === save.dictLang)
@@ -686,38 +1192,180 @@
     }
   }
 
-  function bindFilterPills() {
-    document.querySelectorAll(".filter-pill").forEach((pill) => {
-      pill.addEventListener("click", () => {
-        const nextDomain = pill.dataset.domain;
+  // --- VIEW 5: DOJO BELT & SRS ANALYTICS DASHBOARD ---
+  function renderRankStage() {
+    const stage = document.getElementById("stage");
+    const beltInfo = SRS.getBeltInfo(save.xp);
+    const analytics = SRS.getDomainAnalytics(save, terms, domains);
+    const totalMastered = analytics.reduce((acc, a) => acc + a.mastered, 0);
+    const dueCount = SRS.getDueTermIds(save, terms).length;
+    const weakest = SRS.getWeakestTerms(save, terms, 5);
+    const last7 = SRS.getLast7Days(save);
+    const maxDay = Math.max(1, ...last7.map((d) => d.count));
+    const shareText = SRS.buildShareCardText(save, terms, domains, builderMissions.length);
+    const buildersDone = Object.keys(save.completedBuilders || {}).length;
+
+    const domainBarsHtml = analytics
+      .map(
+        (a) => `
+        <div class="domain-bar-item">
+          <div class="domain-bar-meta">
+            <span>${escapeHtml(a.domain.label)}</span>
+            <span>${a.mastered}/${a.total} mastered${a.accuracy !== null ? ` · ${a.accuracy}% acc` : ""}</span>
+          </div>
+          <div class="domain-track">
+            <div class="domain-fill fill-${a.domain.id}" style="width:${a.pct}%"></div>
+          </div>
+        </div>`
+      )
+      .join("");
+
+    const daysHtml = last7
+      .map((d) => {
+        const h = d.count > 0 ? Math.max(18, Math.round((d.count / maxDay) * 72)) : 6;
+        return `
+          <div class="day-col" title="${d.key}: ${d.count} actions">
+            <div class="day-bar ${d.count > 0 ? "has-activity" : ""} ${d.isToday ? "is-today" : ""}" style="height:${h}px"></div>
+            <span class="day-label">${d.label}</span>
+          </div>`;
+      })
+      .join("");
+
+    const weakestHtml = weakest.length
+      ? `<div class="weak-list">${weakest
+          .map(
+            (w) => `
+            <div class="weak-item">
+              <span><code>${escapeHtml(w.term.term)}</code></span>
+              <span class="authority-doc">Box ${w.entry.box}/5 · ${w.acc}% acc</span>
+            </div>`
+          )
+          .join("")}</div>
+         <div style="margin-top:12px;">
+           <button type="button" class="primary-btn" id="btn-drill-weakest">Drill Weakest ${weakest.length} Terms →</button>
+         </div>`
+      : `<p class="scenario-tag" style="margin:0;">Complete a few Surgery, Builder, or Swipe cards to unlock personalized weakness tracking.</p>`;
+
+    stage.innerHTML = `
+      <section class="belt-card">
+        <div class="belt-header">
+          <div class="belt-identity">
+            <span class="belt-badge-lg" style="background:${beltInfo.current.color};color:${beltInfo.current.text};">
+              ${beltInfo.current.kanji}
+            </span>
+            <div>
+              <h2 class="belt-title">${beltInfo.current.name}</h2>
+              <p class="belt-sub">
+                ${beltInfo.next
+                  ? `${beltInfo.xpToNext} XP to ${beltInfo.next.name} (${beltInfo.next.kanji})`
+                  : "Maximum Dojo Belt Reached — Master of 100 Authority Terms!"}
+              </p>
+            </div>
+          </div>
+          <div class="state-metrics" style="margin:0;">
+            <span class="stat-pill stat-xp">★ ${save.xp} XP</span>
+            <span class="stat-pill stat-streak">🔥 Best ${save.bestStreak}</span>
+            <span class="stat-pill stat-mastered">${totalMastered}/100 Mastered</span>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${beltInfo.pct}%"></div>
+          </div>
+          <span class="progress-label">${beltInfo.pct}%</span>
+        </div>
+        <div class="state-metrics" style="justify-content:flex-start;margin:0;">
+          <span class="domain-stamp domain-ai">🧩 Builders: ${buildersDone}/${builderMissions.length}</span>
+          <span class="domain-stamp domain-ui">🎯 SRS Due: ${dueCount}</span>
+        </div>
+      </section>
+
+      <div class="rank-grid">
+        <section class="card">
+          <h3 class="section-heading">3-Domain Mastery</h3>
+          <div class="domain-bar-list">${domainBarsHtml}</div>
+        </section>
+
+        <section class="card">
+          <h3 class="section-heading"><span>7-Day Dojo Activity</span><span class="authority-doc">Daily reps</span></h3>
+          <div class="activity-7d">${daysHtml}</div>
+        </section>
+      </div>
+
+      <div class="rank-grid">
+        <section class="card">
+          <h3 class="section-heading"><span>Weakest Spots (SRS Focus)</span></h3>
+          ${weakestHtml}
+        </section>
+
+        <section class="card">
+          <h3 class="section-heading"><span>Shareable Rank Card</span></h3>
+          <pre class="share-preview">${escapeHtml(shareText)}</pre>
+          <div class="feedback-actions" style="justify-content:space-between;">
+            <button type="button" class="text-btn" id="btn-rank-reset">Reset All Progress</button>
+            <button type="button" class="primary-btn" id="btn-copy-share">Copy Rank Card</button>
+          </div>
+        </section>
+      </div>`;
+
+    const drillBtn = document.getElementById("btn-drill-weakest");
+    if (drillBtn) {
+      drillBtn.addEventListener("click", () => {
+        state.mode = "play";
+        state.playSubMode = "surgery";
+        startSurgeryDeck("all", weakest.map((w) => w.term.id));
         playTone("click");
-        if (state.mode === "surgery") {
-          startSurgeryDeck(nextDomain);
-        } else {
-          state.domainFilter = nextDomain;
-        }
         renderAll();
       });
+    }
+
+    document.getElementById("btn-copy-share").addEventListener("click", () => {
+      copyText(shareText, "Rank Card copied — ready to share!");
+    });
+
+    document.getElementById("btn-rank-reset").addEventListener("click", () => {
+      if (!window.confirm("Reset all XP, Dojo Belt, SRS history, and Builder ranks?")) return;
+      save = SRS.createDefaultSave();
+      SRS.persistSave(save);
+      startSurgeryDeck("all");
+      state.mode = "play";
+      state.playSubMode = "surgery";
+      renderAll();
+      showToast("Progress reset");
     });
   }
 
-  function switchMode(newMode) {
+  // --- Mode Router ---
+  function switchMode(newMode, subMode) {
     state.mode = newMode;
+    if (subMode) state.playSubMode = subMode;
     playTone("click");
-    if (newMode === "surgery") {
-      startSurgeryDeck(state.domainFilter);
-    } else if (newMode === "review") {
-      startReviewDeck();
+
+    if (newMode === "play") {
+      if (state.playSubMode === "surgery") startSurgeryDeck(state.domainFilter);
+      else if (state.playSubMode === "builder") startBuilderDeck(state.domainFilter);
+      else if (state.playSubMode === "swipe") startSwipeDeck(state.domainFilter);
+    } else if (newMode === "due") {
+      startDueDeck();
     }
+
     renderAll();
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   function renderAll() {
     renderHud();
-    if (state.mode === "surgery") renderSurgeryStage(false);
-    else if (state.mode === "review") renderSurgeryStage(true);
-    else renderGlossaryStage();
+    if (state.mode === "play") {
+      if (state.playSubMode === "surgery") renderSurgeryStage(false);
+      else if (state.playSubMode === "builder") renderBuilderStage();
+      else renderSwipeStage();
+    } else if (state.mode === "due") {
+      renderSurgeryStage(true);
+    } else if (state.mode === "glossary") {
+      renderGlossaryStage();
+    } else {
+      renderRankStage();
+    }
     syncMobileStickyBar();
   }
 
@@ -726,27 +1374,17 @@
     btn.addEventListener("click", () => switchMode(btn.dataset.mode));
   });
 
-  document.getElementById("btn-mobile-next").addEventListener("click", nextCard);
+  document.getElementById("hud-belt").addEventListener("click", () => switchMode("rank"));
+  document.getElementById("btn-mobile-next").addEventListener("click", nextSurgeryCard);
 
   document.getElementById("btn-sound").addEventListener("click", () => {
     save.soundOn = !save.soundOn;
-    persistSave();
+    SRS.persistSave(save);
     renderHud();
     if (save.soundOn) playTone("click");
     showToast(save.soundOn ? "Sound effects on" : "Sound effects muted");
   });
 
-  document.getElementById("btn-reset").addEventListener("click", () => {
-    if (!window.confirm("Reset all XP, streaks, mastery (0/100), and mistakes?")) return;
-    save = defaultSave();
-    persistSave();
-    startSurgeryDeck("all");
-    state.mode = "surgery";
-    renderAll();
-    showToast("Progress reset");
-  });
-
-  // Floating Back-to-Top button for long 100-word dictionary scroll
   const topBtn = document.getElementById("btn-scroll-top");
   window.addEventListener(
     "scroll",
@@ -757,10 +1395,30 @@
   );
   topBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
-  // Keyboard shortcuts (1-4 pick answer, Enter advances)
+  // Keyboard Shortcuts (1-4 pick Surgery, Enter advances, Arrows/Space in Swipe)
   document.addEventListener("keydown", (e) => {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-    if (state.mode !== "surgery" && state.mode !== "review") return;
+
+    if (state.mode === "play" && state.playSubMode === "swipe") {
+      if (e.key === "ArrowRight") { e.preventDefault(); commitSwipe(true); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); commitSwipe(false); }
+      else if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        const cardEl = document.getElementById("swipe-card");
+        if (cardEl) {
+          state.swipeFlipped = !state.swipeFlipped;
+          cardEl.classList.toggle("is-flipped", state.swipeFlipped);
+          playTone("click");
+        }
+      }
+      return;
+    }
+
+    const isSurgery =
+      (state.mode === "play" && state.playSubMode === "surgery") ||
+      state.mode === "due";
+    if (!isSurgery) return;
+
     const current = state.deck[state.index];
     if (!current) return;
 
@@ -768,11 +1426,11 @@
       const idx = Number(e.key) - 1;
       if (state.choices[idx]) {
         e.preventDefault();
-        submitAnswer(state.choices[idx].id);
+        submitSurgeryAnswer(state.choices[idx].id);
       }
     } else if (state.selectedId !== null && e.key === "Enter") {
       e.preventDefault();
-      nextCard();
+      nextSurgeryCard();
     }
   });
 
