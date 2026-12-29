@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#FAF7F0" />
+  <meta name="theme-color" id="meta-theme-color" content="#F8F6F1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Prompt Dojo" />
-  <title>Prompt Craft Dojo — 100 Authority Terms · SRS &amp; Builder</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23E14D2A' stroke='%231C1917' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' fill='%23fff'%3E道%3C/text%3E%3C/svg%3E" />
+  <meta name="apple-mobile-web-app-title" content="Vibe Dojo" />
+  <title>Prompt Craft Dojo — 100 Vibe Coding Authority Terms</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230D9488' stroke='%2318181B' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' fill='%23fff'%3E道%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -16,26 +16,29 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Compact Top HUD -->
+    <!-- Minimal Calm Top Bar -->
     <header class="topbar" role="banner">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">道</span>
         <div class="brand-text">
-          <h1 class="brand-title">Prompt Craft Dojo</h1>
-          <p class="brand-sub">100 Authority Terms · SRS · 粵英 80/20</p>
+          <h1 class="brand-title">Vibe Code Dojo</h1>
+          <p class="brand-sub">100 Vibe Coding Authority Terms · 粵英 80/20</p>
         </div>
       </div>
 
-      <div class="hud-stats" aria-label="Player progress">
-        <button type="button" class="stat-pill stat-belt" id="hud-belt" title="Current Dojo Belt — tap for Rank Dashboard">白帯</button>
-        <div class="stat-pill stat-streak" title="Current answer streak">
-          <span class="stat-icon" aria-hidden="true">🔥</span>
-          <span class="stat-val" id="hud-streak">0</span>
+      <div class="hud-stats" aria-label="Player status and controls">
+        <div class="stat-chip stat-streak" title="Current answer streak">
+          <span aria-hidden="true">🔥</span>
+          <span id="hud-streak">0</span>
         </div>
-        <div class="stat-pill stat-xp" title="Total XP">
-          <span class="stat-icon" aria-hidden="true">★</span>
-          <span class="stat-val" id="hud-xp">0</span>
+        <div class="stat-chip stat-xp" title="Total XP">
+          <span aria-hidden="true">★</span>
+          <span id="hud-xp">0</span>
         </div>
+        <button type="button" class="icon-btn" id="btn-theme" aria-pressed="false" title="Toggle Dark Mode">
+          <span id="theme-icon" aria-hidden="true">🌙</span>
+          <span class="sr-only">Toggle Light and Dark Mode</span>
+        </button>
         <button type="button" class="icon-btn" id="btn-sound" aria-pressed="true" title="Toggle tactile sound effects">
           <span id="sound-icon" aria-hidden="true">🔊</span>
           <span class="sr-only">Toggle sound effects</span>
@@ -43,7 +46,7 @@
       </div>
     </header>
 
-    <!-- Primary 4-Tab Navigation (Top on Desktop, Fixed Thumb-Zone Bottom Bar on Mobile) -->
+    <!-- Primary 4-Tab Navigation (Top on Desktop, Docked Bottom Thumb-Zone on Mobile) -->
     <nav class="mode-bar" aria-label="Main navigation">
       <button type="button" class="mode-tab is-active" data-mode="play" aria-current="page">
         <span class="tab-icon" aria-hidden="true">⚡</span>
@@ -67,14 +70,14 @@
     <!-- Main Play Surface -->
     <main class="stage" id="stage" aria-live="polite"></main>
 
-    <!-- Compact Footer -->
+    <!-- Quiet Footer -->
     <footer class="footer">
-      <span>100 Authority Terms: Anthropic · Google · OpenAI · W3C/MDN · OWASP · NN/g · Baymard · Apple HIG · Zinsser · ASC</span>
+      <span>100 Vibe Coding Terms: Anthropic · Google · OpenAI · Ousterhout · Fowler · W3C/MDN · OWASP · NN/g · Apple HIG</span>
       <span class="kbd-hint">Keys: <kbd>1</kbd>–<kbd>4</kbd> pick · <kbd>←</kbd>/<kbd>→</kbd> swipe · <kbd>Enter</kbd> next</span>
     </footer>
   </div>
 
-  <!-- Mobile Sticky Next Bar (Thumb Zone, shown after answering Surgery/Due on mobile) -->
+  <!-- Mobile Sticky Next Bar (Thumb Zone) -->
   <div class="mobile-sticky-bar" id="mobile-sticky-bar" hidden>
     <span class="sticky-status" id="mobile-sticky-status"></span>
     <button type="button" class="primary-btn sticky-next-btn" id="btn-mobile-next">Next →</button>
@@ -87,8 +90,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="data-ai.js"></script>
+  <script src="data-code.js"></script>
   <script src="data-ui.js"></script>
-  <script src="data-copy.js"></script>
   <script src="data-builder.js"></script>
   <script src="data.js"></script>
   <script src="srs.js"></script>
