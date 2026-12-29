@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF7F0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Prompt Dojo" />
+  <title>Prompt Craft Dojo — 100 Authority Terms (粵英 80/20)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23E14D2A' stroke='%231C1917' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='800' fill='%23fff'%3E道%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Compact Top HUD -->
+    <header class="topbar" role="banner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">道</span>
+        <div class="brand-text">
+          <h1 class="brand-title">Prompt Craft Dojo</h1>
+          <p class="brand-sub">100 Authority Terms · 粵英 80/20</p>
+        </div>
+      </div>
+
+      <div class="hud-stats" aria-label="Player progress">
+        <div class="stat-pill stat-streak" title="Current answer streak">
+          <span class="stat-icon" aria-hidden="true">🔥</span>
+          <span class="stat-val" id="hud-streak">0</span>
+        </div>
+        <div class="stat-pill stat-xp" title="Total experience points">
+          <span class="stat-icon" aria-hidden="true">★</span>
+          <span class="stat-val" id="hud-xp">0</span>
+        </div>
+        <div class="stat-pill stat-mastered" title="Mastered terms out of 100">
+          <span class="stat-val" id="hud-mastered">0/100</span>
+        </div>
+        <button type="button" class="icon-btn" id="btn-sound" aria-pressed="true" title="Toggle tactile sound effects">
+          <span id="sound-icon" aria-hidden="true">🔊</span>
+          <span class="sr-only">Toggle sound effects</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Mode Switcher (Top on Desktop, Docked Bottom Thumb-Zone on Mobile) -->
+    <nav class="mode-bar" aria-label="Game modes">
+      <button type="button" class="mode-tab is-active" data-mode="surgery" aria-current="page">
+        <span class="tab-icon" aria-hidden="true">⚡</span>
+        <span class="tab-label">Play</span>
+        <span class="tab-meta">10/round</span>
+      </button>
+      <button type="button" class="mode-tab" data-mode="glossary">
+        <span class="tab-icon" aria-hidden="true">📖</span>
+        <span class="tab-label">100 Dict</span>
+        <span class="tab-meta">粵英 80/20</span>
+      </button>
+      <button type="button" class="mode-tab" data-mode="review">
+        <span class="tab-icon" aria-hidden="true">🎯</span>
+        <span class="tab-label">Mistakes</span>
+        <span class="tab-badge is-zero" id="tab-review-badge">0</span>
+      </button>
+    </nav>
+
+    <!-- Main Play Surface -->
+    <main class="stage" id="stage" aria-live="polite"></main>
+
+    <!-- Compact Footer -->
+    <footer class="footer">
+      <span>100 Authority Terms: Anthropic · Google · OpenAI · W3C/MDN · OWASP · NN/g · Baymard · Apple HIG · Zinsser · ASC</span>
+      <div class="footer-actions">
+        <span class="kbd-hint">Keys: <kbd>1</kbd>–<kbd>4</kbd> pick · <kbd>Enter</kbd> next</span>
+        <button type="button" class="text-btn" id="btn-reset">Reset Progress</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Mobile Sticky Next Bar (Thumb Zone, shown only after answering on mobile) -->
+  <div class="mobile-sticky-bar" id="mobile-sticky-bar" hidden>
+    <span class="sticky-status" id="mobile-sticky-status"></span>
+    <button type="button" class="primary-btn sticky-next-btn" id="btn-mobile-next">Next →</button>
+  </div>
+
+  <!-- Back-to-Top Floating Button for 100-Word Dictionary -->
+  <button type="button" class="fab-top" id="btn-scroll-top" hidden aria-label="Back to top">↑</button>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data-ai.js"></script>
+  <script src="data-ui.js"></script>
+  <script src="data-copy.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
